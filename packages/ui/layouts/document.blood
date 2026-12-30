@@ -271,14 +271,16 @@ priv fn push_tap(mut out: std.bytes.Bytes, tap: Tap) {
 }
 
 /// Light, dark, or the same as the system. The script names the choices of each switch on a page.
-priv fn push_theme_switch(mut out: std.bytes.Bytes, f: Frame) {
+priv fn push_theme_switch(mut out: std.bytes.Bytes, site: bloody.Site, f: Frame) {
     let words = f.words
-    out.push_str("<fieldset class=\"bd-seg bd-theme bd-js\"><legend class=\"bd-sr\">")
+    let system = wants(site, "system-theme")
+    out.push_str("<fieldset class=\"bd-seg bd-theme${if system { "" } else { " bd-theme-two" }} bd-js\"><legend class=\"bd-sr\">")
     esc(mut out, words.theme)
     out.push_str("</legend>")
     let choices = [("light", "sun", words.theme_light.clone()), ("system", "screen", words.theme_system.clone()), ("dark", "moon", words.theme_dark.clone())]
     for choice in choices {
         let value = choice.0
+        if value == "system" && !system { continue }
         let label = bloody.html.escape(choice.2)
         out.push_str("<label title=\"$label\"><input type=\"radio\" name=\"bd-theme\" value=\"$value\"><span class=\"bd-sr\">$label</span>")
         out.push_str(glyph(choice.1))
@@ -353,8 +355,21 @@ priv fn push_languages(mut out: std.bytes.Bytes, site: bloody.Site, src: bloody.
     let places = site.language_choices(src, f.url)
     if places.len() < 2 { return }
     let label = bloody.html.escape(f.words.language)
-    out.push_str("<details class=\"bd-menu bd-languages\"><summary class=\"bd-tap\" aria-label=\"$label\" title=\"$label\">")
-    out.push_str(glyph("globe"))
+    let name = ""
+    if setting(site, "language-name") == "yes" {
+        for place in places {
+            if place.current { name = bloody.html.escape(place.name) }
+        }
+    }
+    if name.len() > 0 {
+        // What a reader sees is part of what a screen reader says.
+        out.push_str("<details class=\"bd-menu bd-languages\"><summary class=\"bd-tap bd-tap-named\" aria-label=\"$label: $name\" title=\"$label\">")
+        out.push_str(glyph("globe"))
+        out.push_str("<span>$name</span>")
+    } else {
+        out.push_str("<details class=\"bd-menu bd-languages\"><summary class=\"bd-tap\" aria-label=\"$label\" title=\"$label\">")
+        out.push_str(glyph("globe"))
+    }
     out.push_str("</summary><div class=\"bd-sheet\">")
     for place in places {
         let code = bloody.html.escape(place.lang)

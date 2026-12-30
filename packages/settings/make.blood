@@ -156,6 +156,8 @@ priv fn theme_of(given: Option<Node>) -> bloody.ui.Options {
         open_level: number_at(node, "openLevel", 0),
         collapsible: flag_at(node, "collapsible", true),
         folded: flag_at(node, "folded", false),
+        system_theme: flag_at(node, "systemTheme", true),
+        language_name: flag_at(node, "languageName", false),
         search: flag_at(node, "search", true),
         actions: flag_at(node, "actions", true),
         assistants: flag_at(node, "assistants", true),

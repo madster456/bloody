@@ -532,6 +532,16 @@
           "default": false,
           "type": "boolean"
         },
+        "systemTheme": {
+          "description": "Whether the theme switch has a choice for the theme of the reader's system. Without it there are two, light and dark, and a page still follows the system until a reader takes one.",
+          "default": true,
+          "type": "boolean"
+        },
+        "languageName": {
+          "description": "Whether the button of the language menu says the name of the language being read, beside its icon.",
+          "default": false,
+          "type": "boolean"
+        },
         "search": {
           "description": "Whether there is a search dialog.",
           "default": true,

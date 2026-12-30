@@ -310,5 +310,7 @@ test "the first picture of a page shows the chosen theme on the switch" {
     for choice in ["light", "system", "dark"] {
         assert BASE_STYLE.contains("[data-theme-choice=\"$choice\"] .bd-theme label:has([value=\"$choice\"])")
     }
+    // A switch without a choice for the system lights the theme that is shown.
+    for theme in ["light", "dark"] { assert BASE_STYLE.contains("[data-theme=\"$theme\"] .bd-theme-two label:has([value=\"$theme\"])") }
     assert THEME_SCRIPT.contains("s.themeChoice=t||'system'")
 }

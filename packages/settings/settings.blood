@@ -171,6 +171,8 @@ priv fn theme_settings() -> Vec<Setting> {
         Setting { name: "openLevel", kind: .Number, usual: "0", about: "Folders this deep in the sidebar start open: `1` opens the outermost ones." },
         Setting { name: "collapsible", kind: .Flag, usual: "true", about: "Whether the sidebar can be hidden on wide screens." },
         Setting { name: "folded", kind: .Flag, usual: "false", about: "Whether it starts hidden there, until the reader shows it." },
+        Setting { name: "systemTheme", kind: .Flag, usual: "true", about: "Whether the theme switch has a choice for the theme of the reader's system. Without it there are two, light and dark, and a page still follows the system until a reader takes one." },
+        Setting { name: "languageName", kind: .Flag, usual: "false", about: "Whether the button of the language menu says the name of the language being read, beside its icon." },
         Setting { name: "search", kind: .Flag, usual: "true", about: "Whether there is a search dialog." },
         Setting { name: "actions", kind: .Flag, usual: "true", about: "Whether a page has the button that copies it, and the menu beside that." },
         Setting { name: "assistants", kind: .Flag, usual: "true", about: "Whether that menu offers to open the page in Claude and in ChatGPT and, when `serve.online` is set, to add the site's MCP server to editors. It needs the site's `origin`." },

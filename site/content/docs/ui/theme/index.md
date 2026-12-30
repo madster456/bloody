@@ -34,6 +34,8 @@ More of `Options` is about the layout:
 | `lede: .Paragraph` | Shows the first paragraph of a page large under its title, in place of the `description`. `.None` shows neither |
 | `open_level: 1` | Starts with the outermost folders of the sidebar open |
 | `folded: true` | Starts with the sidebar hidden, until the reader shows it |
+| `system_theme: false` | Leaves the theme switch with light and dark alone |
+| `language_name: true` | Writes the name of the language on the button of the language menu |
 | `banner: .Dithered` | Draws [`Site.banner`](../components/banner.md#across-the-whole-site) with square cells at both ends |
 
 In a language written from right to left, all of it is mirrored.

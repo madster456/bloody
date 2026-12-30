@@ -323,7 +323,7 @@ priv fn push_sidebar_end(mut out: std.bytes.Bytes, site: bloody.Site, src: blood
     out.push_str("<div class=\"bd-side-foot\">")
     push_icon_links(mut out, site, f)
     push_languages(mut out, site, src, f)
-    push_theme_switch(mut out, f)
+    push_theme_switch(mut out, site, f)
     out.push_str("</div>\n")
 }
 

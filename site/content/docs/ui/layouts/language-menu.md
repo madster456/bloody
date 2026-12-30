@@ -21,6 +21,15 @@ let site = bloody.Site {
 
 A page that is not translated yet is listed too, and is shown in the site's first language.
 
+## Name the language
+
+With `language_name: true` in `Options`, or `"languageName": true` in the `theme` of `bloody.json`, the button says the name of the
+language being read beside its icon.
+
+```blood deps=bloody
+let theme = bloody.ui.with(bloody.ui.Options { language_name: true })
+```
+
 ## Keyboard and screen readers
 
 Each row is a link that says its language in that language, and carries the code, so that a screen reader pronounces it right.
@@ -31,6 +40,7 @@ Each row is a link that says its language in that language, and carries the code
 | Class | What it is |
 |---|---|
 | `.bd-languages` | The menu |
+| `.bd-tap-named` | Its button, when it says the language |
 | `.bd-option` | A row. `aria-current="true"` on this language |
 
 ## Replace it

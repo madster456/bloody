@@ -96,7 +96,7 @@ pub const LAYOUT_SCRIPT: str = r#"(function () {
   function applyTheme(choice) {
     root.dataset.themeChoice = choice;
     root.dataset.theme = choice === 'system' ? (system.matches ? 'dark' : 'light') : choice;
-    switches.forEach(function (input) { input.checked = input.value === choice; });
+    switches.forEach(function (input) { input.checked = input.value === (input.closest('.bd-theme-two') ? root.dataset.theme : choice); });
     var tint = doc.querySelector('meta[name="theme-color"]');
     if (!tint) { tint = doc.createElement('meta'); tint.name = 'theme-color'; doc.head.appendChild(tint); }
     tint.content = getComputedStyle(doc.body).backgroundColor;

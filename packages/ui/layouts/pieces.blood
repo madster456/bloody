@@ -78,7 +78,7 @@ priv fn push_piece(mut out: std.bytes.Bytes, site: bloody.Site, src: bloody.Sour
         .SideLinks => push_side_links(mut out, site, src, f, [])
         .SearchButton => push_search_field(mut out, site, f)
         .SearchDialog => push_search(mut out, site, f)
-        .ThemeSwitch => push_theme_switch(mut out, f)
+        .ThemeSwitch => push_theme_switch(mut out, site, f)
         .LanguageMenu => push_languages(mut out, site, src, f)
         .Contents => push_contents(mut out, f)
         .ContentsMenu => push_contents_menu(mut out, f)

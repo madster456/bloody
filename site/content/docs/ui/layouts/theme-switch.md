@@ -12,6 +12,15 @@ bloody.ui.theme_switch(site, src, view.spot(src))
 It works on this page too: the example shares the choice. It is kept for the next visit, in every open tab at once, and is there
 before the page is painted.
 
+## Light and dark alone
+
+With `system_theme: false` in `Options`, or `"systemTheme": false` in the `theme` of `bloody.json`, the switch has two choices. A page
+follows the reader's system until they take one, and the one that is shown is lit.
+
+```blood deps=bloody
+let theme = bloody.ui.with(bloody.ui.Options { system_theme: false })
+```
+
 ## One theme only
 
 There is no option for it. Two rules in `Site.style` hold the site to one and hide the switch:
@@ -28,7 +37,7 @@ with [tokens](../theme/tokens.md) do not: they follow by themselves.
 
 ## Keyboard and screen readers
 
-It is a group of three radio buttons named Theme. :kbd[Tab] goes to the chosen one, and the arrow keys choose. Without JavaScript it is
+It is a group of three radio buttons named Theme, or of two. :kbd[Tab] goes to the chosen one, and the arrow keys choose. Without JavaScript it is
 not shown, and the page follows the system.
 
 ## Restyle it
@@ -36,6 +45,7 @@ not shown, and the page follows the system.
 | Class | What it is |
 |---|---|
 | `.bd-theme` | The switch |
+| `.bd-theme-two` | The switch with two choices |
 | `.bd-seg` | Its shape: a row of choices in one frame |
 
 ## Replace it

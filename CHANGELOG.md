@@ -5,7 +5,12 @@ its release until you move it to another one.
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- `systemTheme: false` in `theme`, `Options.system_theme` in Blood: a theme switch with light and dark alone. A page still follows the
+  reader's system until they choose.
+- `languageName: true` in `theme`, `Options.language_name` in Blood: the button of the language menu says which language the page is in,
+  beside its icon.
 
 ## 0.3.3 - 2026-12-30
 

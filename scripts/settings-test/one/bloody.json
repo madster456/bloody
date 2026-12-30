@@ -43,6 +43,8 @@
     "openLevel": 2,
     "collapsible": true,
     "folded": true,
+    "systemTheme": false,
+    "languageName": true,
     "search": true,
     "actions": true,
     "assistants": false,

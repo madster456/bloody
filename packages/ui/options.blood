@@ -130,6 +130,11 @@ pub struct Options {
     pub collapsible: bool = true
     /// Whether it starts hidden there, until the reader shows it. Their choice is remembered.
     pub folded: bool = false
+    /// Whether the theme switch has a choice for the theme of the reader's system. Without it there are
+    /// two, light and dark, and a page still follows the system until a reader takes one.
+    pub system_theme: bool = true
+    /// Whether the button of the language menu says the name of the language being read, beside its icon.
+    pub language_name: bool = false
     /// Whether there is a search dialog.
     pub search: bool = true
     /// Whether a page has the button that copies it and the menu beside that.
@@ -194,6 +199,8 @@ priv fn settings_of(o: Options) -> Vec<bloody.Attr> {
         bloody.Attr { name: "open", value: "$level" },
         bloody.Attr { name: "collapsible", value: yes(o.collapsible) },
         bloody.Attr { name: "folded", value: yes(o.collapsible && o.folded && o.layout != .Dock) },
+        bloody.Attr { name: "system-theme", value: yes(o.system_theme) },
+        bloody.Attr { name: "language-name", value: yes(o.language_name) },
         bloody.Attr { name: "search", value: yes(o.search) },
         bloody.Attr { name: "actions", value: yes(o.actions) },
         bloody.Attr { name: "assistants", value: yes(o.assistants) },

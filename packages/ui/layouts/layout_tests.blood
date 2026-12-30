@@ -505,6 +505,22 @@ test "a site with several languages has a menu of them" {
     }
 }
 
+test "the language menu can say the language, and the theme switch can leave out the system" {
+    provide { std.sys.MemFs } {
+        seed_site()?
+        let site = test_site()
+        site.locales = [bloody.Locale { code: "en", name: "English" }, bloody.Locale { code: "de", name: "Deutsch" }]
+        let usual = shown(site, "/docs")
+        assert usual.contains("value=\"system\"") && !usual.contains("bd-theme-two") && !usual.contains("bd-tap-named")
+
+        site.theme = with(Options { system_theme: false, language_name: true })
+        let html = shown(site, "/docs")
+        assert html.contains("bd-theme bd-theme-two bd-js") && html.contains("value=\"light\"") && html.contains("value=\"dark\"") && !html.contains("value=\"system\"")
+        assert html.contains("aria-label=\"Language: English\" title=\"Language\">") && html.contains("</svg><span>English</span></summary>")
+        assert shown(site, "/de/docs").contains("</svg><span>Deutsch</span></summary>")
+    }
+}
+
 test "a page in a language written from right to left says so" {
     provide { std.sys.MemFs } {
         seed_site()?
