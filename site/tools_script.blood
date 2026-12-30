@@ -244,6 +244,8 @@ pub const TOOLS_SCRIPT: str = r#"(function () {
       if (!/ndjson/.test(answer.headers.get('content-type') || '')) {
         var no = null;
         try { no = (await answer.json()).error; } catch (e) { /* Not ours. */ }
+        // The host has a limit too, and says so in words of its own.
+        if (no && answer.status === 429 && !REASONS[no.code]) no = null;
         if (mine !== running) return;
         over();
         if (answer.status === 400 && no) { panel.hidden = true; said.textContent = ''; complain(no.message); } else fail(no ? no.code : answer.status === 429 ? 'busy' : 'ours', no ? no.message : answer.status === 429 ? 'Too many tests were asked for from your network. Try again in a minute.' : 'The server for the tests does not answer as it should. Try again later.');
