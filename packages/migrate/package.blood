@@ -2,7 +2,7 @@
 /// texts, so the same code runs in the program and in a browser.
 Package {
     name: "bloody.migrate"
-    version: "0.3.2"
+    version: "0.3.3"
     deps: [
         Dep { name: "bloody", caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio] }
         Dep { name: "yaml", source: .Blood }

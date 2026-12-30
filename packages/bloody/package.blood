@@ -2,7 +2,7 @@
 /// rendering with highlighting and components, search, a static build and a dev server.
 Package {
     name: "bloody"
-    version: "0.3.2"
+    version: "0.3.3"
     deps: [
         Dep { name: "brotli", source: .Blood }
         Dep { name: "mcp", source: .Blood }

@@ -29,13 +29,13 @@ site draws pages from those files, so building it needs neither the compiler nor
 It is in the repository of Bloody, and works on the project it is run in. A checkout beside yours will do:
 
 ```sh
-git clone --branch v0.3.2 https://github.com/madster456/bloody ../bloody
+git clone --branch v0.3.3 https://github.com/madster456/bloody ../bloody
 ```
 
 The script runs the package `bloody.reference`, and later the site draws with it. In the site's folder, add it:
 
 ```sh
-blood pkg add github:madster456/bloody@v0.3.2 --path packages/reference \
+blood pkg add github:madster456/bloody@v0.3.3 --path packages/reference \
   --name bloody.reference --caps Clock,Env,Fs,Net,Process,Stdio
 ```
 

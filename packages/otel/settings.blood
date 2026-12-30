@@ -4,7 +4,7 @@
 namespace bloody.otel
 
 /// The release of this package, as it names itself to a collector.
-priv const VERSION: str = "0.3.2"
+priv const VERSION: str = "0.3.3"
 
 /// How long an answer may take, and how long a build waits at its end, unless
 /// `OTEL_EXPORTER_OTLP_TIMEOUT` says otherwise. The standard says 10 seconds, which is too long to

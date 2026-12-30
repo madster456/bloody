@@ -25,7 +25,7 @@ To choose the release or the folder, or to read [the script](https://bloodydocs.
 
 ```sh
 curl -fsSLO https://bloodydocs.com/install.sh
-sh install.sh --version 0.3.2 --to /usr/local/bin
+sh install.sh --version 0.3.3 --to /usr/local/bin
 ```
 
 On another system, [build it yourself](#build-the-program-yourself).
@@ -123,7 +123,7 @@ turns the settings into [a small program in Blood](./site-in-blood.md). There, a
 This needs [Blood](./site-in-blood.md#install-blood):
 
 ```sh
-git clone --branch v0.3.2 https://github.com/madster456/bloody
+git clone --branch v0.3.3 https://github.com/madster456/bloody
 cd bloody
 blood build bloody.cli.main --release -o bloody
 ```

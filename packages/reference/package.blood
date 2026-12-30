@@ -2,7 +2,7 @@
 /// captures declarations from source into JSON files; this package draws them.
 Package {
     name: "bloody.reference"
-    version: "0.3.2"
+    version: "0.3.3"
     deps: [
         Dep { name: "bloody", caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio] }
     ]

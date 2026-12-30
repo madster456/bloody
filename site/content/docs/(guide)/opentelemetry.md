@@ -35,7 +35,7 @@ Package {
         // After the ones that are there:
         Dep {
             name: "bloody.otel"
-            source: .Git { url: "https://github.com/madster456/bloody.git", tag: "v0.3.2", path: "packages/otel" }
+            source: .Git { url: "https://github.com/madster456/bloody.git", tag: "v0.3.3", path: "packages/otel" }
             caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
         }
     ]

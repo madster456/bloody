@@ -221,11 +221,11 @@ Prints the JSON Schema of `bloody.json`, the one at `https://bloodydocs.com/bloo
 ## new.blood
 
 One file that starts a site. It is a program that needs nothing but Blood, and Blood runs it without a project around it.
-[Read it](https://github.com/madster456/bloody/blob/v0.3.2/new.blood) before you run it: it writes a site to a folder that is new
+[Read it](https://github.com/madster456/bloody/blob/v0.3.3/new.blood) before you run it: it writes a site to a folder that is new
 or empty, runs `blood pkg lock` there to fetch Bloody, and writes nowhere else.
 
 ```console
-$ curl -fsSLO https://raw.githubusercontent.com/madster456/bloody/v0.3.2/new.blood
+$ curl -fsSLO https://raw.githubusercontent.com/madster456/bloody/v0.3.3/new.blood
 $ blood new.blood --help
 usage: blood new.blood <folder> [options]
 
@@ -266,7 +266,7 @@ tries again.
 These are in the `scripts` folder of the repository. They work on the project they are run in, so you can leave them in a checkout:
 
 ```sh
-git clone --branch v0.3.2 https://github.com/madster456/bloody ../bloody
+git clone --branch v0.3.3 https://github.com/madster456/bloody ../bloody
 ../bloody/scripts/ui-views.sh docs
 ```
 
