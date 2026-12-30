@@ -140,8 +140,9 @@ Who answers with these depends on where the site is:
 |---|---|
 | `bloody serve`, `dev` and `preview` | Answer with the status by themselves |
 | Vercel, Cloudflare Pages | The [rules for the host](./deploy.md#hosting-rules) hold them. Write those again when an address changes |
-| Netlify, GitLab Pages, Cloudflare Pages without rules | Read them from the file `_redirects`, which a build writes, with `301` and `302` |
-| Others, such as GitHub Pages | Get a page at the old address that sends the reader on and names the new one as canonical. With a `*`, that is a page for each address that leads to a page of the site |
+| Cloudflare Pages without rules | Reads them from the file `_redirects`, which a build writes, with `301` and `302` |
+| GitHub Pages and others that have only files | Get a page at the old address that sends the reader on and names the new one as canonical. With a `*`, that is a page for each address that leads to an address of the site |
+| GitLab Pages, Netlify without rules | Have both, and a file comes first: that page where there is one, and `_redirects` for the rest |
 
 `check` stops the build at a redirect that goes round in circles, leads to another redirect or to nothing, or takes the address of a page that is there.
 
