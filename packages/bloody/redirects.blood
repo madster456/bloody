@@ -148,54 +148,75 @@ priv fn read_addresses(dir: str) -> AddressRecord needs { std.sys.Fs } {
 }
 
 /// The pages that send readers on where a host has only files: one for each single address that a file
-/// can stand for, and for one with `/*` one for each page of the site that it can lead to. Those of
+/// can stand for, and for one with `/*` one for each address of the site that it can lead to. Those of
 /// folders are written beside the folders.
 priv fn move_pages(site: Site, sources: Vec<Source>, moves: Vec<Move>) -> Vec<File> {
     let out: Vec<File> = []
     let seen: Map<str, bool> = Map.new()
-    for one in single_moves(sources, moves) {
-        // Two rules can fit an address. The first of `moves` counts, as in `move_for`.
-        if seen.contains(one.from) { continue }
-        seen.insert(one.from.clone(), true)
+    for one in single_moves(site, sources, moves) {
         let local = decode_address(site.local_path(one.from))
-        let leaf = leaf_of(local)
-        let page = leaf.ends_with(".html") || leaf.ends_with(".htm")
-        if local.len() < 2 || (leaf.contains(".") && !page) { continue }
+        // Two rules can fit an address. The first of `moves` counts, as in `move_for`.
+        if local.len() < 2 || seen.contains(local) { continue }
+        seen.insert(local.clone(), true)
         let path = split_target(one.to).path
         let html = ""
         for src in sources {
             if html.len() == 0 && src.find(path) is .Some(_) { html = way_on(site.in_language(src.lang), src, path, one.to) }
         }
         if html.len() == 0 { html = redirect(if is_external(one.to) { one.to } else { site.full_url(one.to) }) }
-        out.push(File { path: if page { local[1..].clone() } else { "${local[1..]}/index.html" }, text: html })
+        out.push(File { path: if names_document(local) { local[1..].clone() } else { "${local[1..]}/index.html" }, text: html })
     }
     out
 }
 
 /// The addresses that `moves` send on, one by one and without those of folders. What an address with `/*`
-/// holds cannot be listed, but which of them lead to a page of `sources` can.
-priv fn single_moves(sources: Vec<Source>, moves: Vec<Move>) -> Vec<Move> {
+/// holds cannot be listed, but which of them lead to an address of the site can.
+priv fn single_moves(site: Site, sources: Vec<Source>, moves: Vec<Move>) -> Vec<Move> {
     let out: Vec<Move> = []
+    let places: Vec<(str, str)> = []
+    // Where the rules with `/*` start that were looked at. They are sorted: what one of them fits, it
+    // takes from those that follow, whether or not it leads to a page.
+    let taken: Vec<str> = []
     for one in moves {
         if one.folder { continue }
         if !one.under {
-            out.push(one.clone())
+            // A page cannot stand for a file, such as `/guide.pdf`.
+            if !leaf_of(one.from).contains(".") || names_document(one.from) { out.push(one.clone()) }
             continue
         }
         out.push(Move { under: false, to: filled(one, ""), ..one.clone() })
-        if !one.to.contains("*") || is_external(one.to) { continue }
-        let star = bloody.html.find_or_end(one.to, "*", 0)
-        let before = one.to[0..star].clone()
-        let after = one.to[star + 1..].clone()
-        for src in sources {
-            for page in src.pages {
-                if rest_of(page.url, before, after) is .Some(rest) { out.push(led_to(one, rest, page.url)) }
-            }
-            // The address of a folder without a page leads to its first page, and so does this one.
-            for url in src.folders.keys_view() {
-                if rest_of(url, before, after) is .Some(rest) { out.push(led_to(one, rest, src.folders.lookup(url) ?? src.start())) }
+        let start = if one.from == "/" { "/" } else { "${decode_address(one.from)}/" }
+        if one.to.contains("*") && !is_external(one.to) {
+            if places.len() == 0 { places = ends_of(site, sources, moves) }
+            let star = bloody.html.find_or_end(one.to, "*", 0)
+            let before = decode_address(one.to[0..star].clone())
+            let after = decode_address(one.to[star + 1..].clone())
+            for place in places {
+                let .Some(rest) = rest_of(place.0, before, after) else { continue }
+                let from = "$start$rest"
+                if taken.any({ other => from.starts_with(other) }) { continue }
+                out.push(Move { from, under: false, to: place.1.clone(), ..one.clone() })
             }
         }
+        taken.push(start)
+    }
+    out
+}
+
+/// Every address of the site, decoded, with the one that a reader ends up at: a page and a `Route` are
+/// their own, and a folder without a page leads to its first one.
+priv fn ends_of(site: Site, sources: Vec<Source>, moves: Vec<Move>) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for src in sources {
+        let here = site.in_language(src.lang)
+        for page in src.pages { out.push((decode_address(page.url), page.url.clone())) }
+        for route in here.routes {
+            let url = without_slash(here.route_url(route.url))
+            out.push((decode_address(url), url))
+        }
+    }
+    for one in moves {
+        if one.folder { out.push((decode_address(one.from), one.to.clone())) }
     }
     out
 }
@@ -206,9 +227,9 @@ priv fn rest_of(url: str, before: str, after: str) -> Option<str> {
     .Some(url[before.len()..url.len() - after.len()].clone())
 }
 
-/// `one`, which has `/*`, for the single address with `rest` in the place of the star.
-priv fn led_to(one: Move, rest: str, to: str) -> Move {
-    Move { from: "${if one.from == "/" { "" } else { one.from }}/$rest", under: false, to: to.clone(), ..one.clone() }
+/// Whether `path` is the address of an HTML file, and not that of a page in a folder of its own.
+priv fn names_document(path: str) -> bool {
+    path.ends_with(".html") || path.ends_with(".htm")
 }
 
 /// `_redirects`, which Netlify, Cloudflare Pages and GitLab Pages read from the top of a built site.

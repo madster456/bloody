@@ -99,6 +99,31 @@ test "a host that has only files gets a page for each address that a star leads 
     }
 }
 
+test "where two stars fit an address, its page leads where a server would send it" {
+    provide { std.sys.MemFs } {
+        let site = site_with([
+            File { path: "index.md", text: "---\ntitle: Start\n---\n\nHi.\n" }, File { path: "old/rules.md", text: "---\ntitle: Rules\n---\n\nText.\n" },
+            File { path: "api/call.md", text: "---\ntitle: Call\n---\n\nText.\n" }, File { path: "v1.2/notes.md", text: "---\ntitle: Notes\n---\n\nText.\n" },
+        ])?
+        site.origin = "https://tidy.example"
+        site.routes = [Route { url: "/tour", title: "Tour", render: { _, _ => "<p>Look</p>" } }]
+        site.redirects = [
+            Redirect { from: "/blog/*", to: "/docs/*" }, Redirect { from: "/blog/old/*", to: "/docs" }, Redirect { from: "/blog/api/*", to: "https://api.example/*" },
+            Redirect { from: "/en/*", to: "/*" },
+        ]
+        let _ = build(site)?
+        let moves = moves_of(site, site.load_all()?)
+        // The longer rule takes these, though it names no page for them.
+        assert sent(moves, "/blog/old/rules") == "308 /docs" && !file_exists("/work/out/blog/old/rules/index.html")
+        assert sent(moves, "/blog/api/call") == "308 https://api.example/call" && !file_exists("/work/out/blog/api/call/index.html")
+        assert std.sys.Fs.read_text("/work/out/blog/old/index.html")?.contains("0; url=/docs\"")
+        assert std.sys.Fs.read_text("/work/out/en/docs/old/rules/index.html")?.contains("0; url=/docs/old/rules\"")
+        // A folder with a dot in its name is no file, and a `Route` is an address of the site too.
+        assert std.sys.Fs.read_text("/work/out/en/docs/v1.2/index.html")?.contains("0; url=/docs/v1.2/notes\"")
+        assert std.sys.Fs.read_text("/work/out/en/tour/index.html")?.contains("https://tidy.example/tour")
+    }
+}
+
 test "the rules for hosts have the redirects" {
     provide { std.sys.MemFs } {
         let site = moved_site()?
