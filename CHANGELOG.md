@@ -5,7 +5,12 @@ its release until you move it to another one.
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- On a host that has only files, such as GitHub Pages, a redirect with `/*` now works for every address that it leads to a page of the site
+  from: a build writes a page there, as it does for single addresses. Before, such a host answered `404`.
+- For a site on Netlify with such redirects and without `bloody hosting netlify-redirects`: those addresses now answer with that page in
+  place of a `301`, as single ones do. Write the rules for the host to have the `301`.
 
 ## 0.3.3 - 2026-12-30
 

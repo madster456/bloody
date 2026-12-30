@@ -78,6 +78,27 @@ test "a build has pages and a file for its redirects" {
     }
 }
 
+test "a host that has only files gets a page for each address that a star leads to a page from" {
+    provide { std.sys.MemFs } {
+        let site = moved_site()?
+        site.redirects = [
+            Redirect { from: "/blog/*", to: "/docs/*" }, Redirect { from: "/blog/guide/rules", to: "/docs" },
+            Redirect { from: "/en/docs/*", to: "/docs/*" }, Redirect { from: "/gone/*", to: "/docs" }, Redirect { from: "/news/*", to: "https://news.example/*" },
+        ]
+        let _ = build(site)?
+        let page = std.sys.Fs.read_text("/work/out/en/docs/guide/rules/index.html")?
+        assert page.contains("0; url=/docs/guide/rules") && page.contains("<link rel=\"canonical\" href=\"https://tidy.example/docs/guide/rules\">")
+        // So does that of a folder without a page, straight to its first one.
+        assert std.sys.Fs.read_text("/work/out/en/docs/guide/index.html")?.contains("0; url=/docs/guide/rules")
+        // The address before the star leads on as well.
+        assert std.sys.Fs.read_text("/work/out/en/docs/index.html")?.contains("0; url=/docs\"")
+        assert std.sys.Fs.read_text("/work/out/gone/index.html")?.contains("0; url=/docs\"") && std.sys.Fs.read_text("/work/out/news/index.html")?.contains("0; url=https://news.example\"")
+        // The rule for one address comes before the one for many.
+        assert std.sys.Fs.read_text("/work/out/blog/guide/rules/index.html")?.contains("0; url=/docs\"")
+        assert !std.sys.Fs.read_text("/work/out/sitemap.xml")?.contains("/en/docs")
+    }
+}
+
 test "the rules for hosts have the redirects" {
     provide { std.sys.MemFs } {
         let site = moved_site()?

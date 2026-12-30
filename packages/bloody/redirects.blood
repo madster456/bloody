@@ -148,11 +148,15 @@ priv fn read_addresses(dir: str) -> AddressRecord needs { std.sys.Fs } {
 }
 
 /// The pages that send readers on where a host has only files: one for each single address that a file
-/// can stand for. Those of folders are written beside the folders.
+/// can stand for, and for one with `/*` one for each page of the site that it can lead to. Those of
+/// folders are written beside the folders.
 priv fn move_pages(site: Site, sources: Vec<Source>, moves: Vec<Move>) -> Vec<File> {
     let out: Vec<File> = []
-    for one in moves {
-        if one.under || one.folder { continue }
+    let seen: Map<str, bool> = Map.new()
+    for one in single_moves(sources, moves) {
+        // Two rules can fit an address. The first of `moves` counts, as in `move_for`.
+        if seen.contains(one.from) { continue }
+        seen.insert(one.from.clone(), true)
         let local = decode_address(site.local_path(one.from))
         let leaf = leaf_of(local)
         let page = leaf.ends_with(".html") || leaf.ends_with(".htm")
@@ -166,6 +170,45 @@ priv fn move_pages(site: Site, sources: Vec<Source>, moves: Vec<Move>) -> Vec<Fi
         out.push(File { path: if page { local[1..].clone() } else { "${local[1..]}/index.html" }, text: html })
     }
     out
+}
+
+/// The addresses that `moves` send on, one by one and without those of folders. What an address with `/*`
+/// holds cannot be listed, but which of them lead to a page of `sources` can.
+priv fn single_moves(sources: Vec<Source>, moves: Vec<Move>) -> Vec<Move> {
+    let out: Vec<Move> = []
+    for one in moves {
+        if one.folder { continue }
+        if !one.under {
+            out.push(one.clone())
+            continue
+        }
+        out.push(Move { under: false, to: filled(one, ""), ..one.clone() })
+        if !one.to.contains("*") || is_external(one.to) { continue }
+        let star = bloody.html.find_or_end(one.to, "*", 0)
+        let before = one.to[0..star].clone()
+        let after = one.to[star + 1..].clone()
+        for src in sources {
+            for page in src.pages {
+                if rest_of(page.url, before, after) is .Some(rest) { out.push(led_to(one, rest, page.url)) }
+            }
+            // The address of a folder without a page leads to its first page, and so does this one.
+            for url in src.folders.keys_view() {
+                if rest_of(url, before, after) is .Some(rest) { out.push(led_to(one, rest, src.folders.lookup(url) ?? src.start())) }
+            }
+        }
+    }
+    out
+}
+
+/// What is between `before` and `after` in `url`, or nothing when it is no address between the two.
+priv fn rest_of(url: str, before: str, after: str) -> Option<str> {
+    if url.len() <= before.len() + after.len() || !url.starts_with(before) || !url.ends_with(after) { return .None }
+    .Some(url[before.len()..url.len() - after.len()].clone())
+}
+
+/// `one`, which has `/*`, for the single address with `rest` in the place of the star.
+priv fn led_to(one: Move, rest: str, to: str) -> Move {
+    Move { from: "${if one.from == "/" { "" } else { one.from }}/$rest", under: false, to: to.clone(), ..one.clone() }
 }
 
 /// `_redirects`, which Netlify, Cloudflare Pages and GitLab Pages read from the top of a built site.
