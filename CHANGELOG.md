@@ -5,10 +5,16 @@ its release until you move it to another one.
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.3.3 - 2026-12-30
+
+[All commits since 0.3.2](https://github.com/madster456/bloody/compare/v0.3.2...v0.3.3)
+
 ### Added
 
 - `footerHtml` in `bloody.json`, `Site.footer_html` in Blood: a footer in HTML, for a line with a link or a mark in it. It takes the place
-  of `footer`, which stays text, and each language can have its own.
+  of `footer`, which stays text, and each language can have its own ([#1](https://github.com/madster456/bloody/pull/1), thanks to [@atticusofsparta](https://github.com/atticusofsparta)).
 
 ## 0.3.2 - 2026-12-30
 
