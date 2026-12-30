@@ -536,6 +536,13 @@ test "a language can have a title, links, a banner and a footer of its own" {
         assert german.title == "Ordentlich" && german.banner == "Neu" && german.footer == "By us" && german.links[0].text == "Doku"
         // One language does not leave its words to the next.
         let english = german.in_language("en")
+        // A language's own footer comes before the site's, whichever of the two forms each has.
+        site.footer_html = "<b>By us</b>"
+        assert site.in_language("de").footer_html == "<b>By us</b>"
+        site.locales[1].footer = "Von uns"
+        assert site.in_language("de").footer_html == "" && site.in_language("de").footer == "Von uns" && site.in_language("en").footer_html == "<b>By us</b>"
+        site.locales[1].footer_html = "<b>Von uns</b>"
+        assert site.in_language("de").footer_html == "<b>Von uns</b>" && site.in_language("de").in_language("en").footer_html == "<b>By us</b>"
         assert english.title == "Tidy" && english.description == "Tidies." && english.banner == "" && english.links[0].text == "Docs"
 
         let _ = build(site)?

@@ -379,4 +379,6 @@ pub struct Locale {
     pub banner: str = ""
     /// The footer in this language.
     pub footer: str = ""
+    /// The footer in this language as HTML, in the place of `footer`.
+    pub footer_html: str = ""
 }

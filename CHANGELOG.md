@@ -5,7 +5,10 @@ its release until you move it to another one.
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- `footerHtml` in `bloody.json`, `Site.footer_html` in Blood: a footer in HTML, for a line with a link or a mark in it. It takes the place
+  of `footer`, which stays text, and each language can have its own.
 
 ## 0.3.2 - 2026-12-30
 

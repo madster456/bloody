@@ -99,7 +99,7 @@ let german = bloody.Locale {
 }
 ```
 
-`footer` and [`tabs`](./navigation.md#sections-that-are-not-folders) work the same way. What you leave out is taken from `Site`. `links` replaces
+`footer`, `footer_html` and [`tabs`](./navigation.md#sections-that-are-not-folders) work the same way. What you leave out is taken from `Site`. `links` replaces
 all of the site's links, and their addresses name the language.
 
 ### Right to left

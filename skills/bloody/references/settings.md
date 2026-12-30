@@ -27,7 +27,8 @@ one stops the build. `bloody check --json` says the line and what would be right
 - `title` and `description` name the site in search results and in `llms.txt`.
 - `origin` is where the site will be, without a path. `root` is the path before it, such as `/tidy` on GitHub Pages.
 - `baseUrl` is where the docs start, `/docs` without you. `""` puts them at the top of the site, without a home page of their own.
-- `logo`, `style`, `head` and `banner` take what they need directly, or the name of a file beside `bloody.json`.
+- `footer` is text at the foot of every page. `footerHtml` is HTML in its place, for a line with a link in it.
+- `logo`, `style`, `head`, `banner` and `footerHtml` take what they need directly, or the name of a file beside `bloody.json`.
 
 ## Colors and layout
 

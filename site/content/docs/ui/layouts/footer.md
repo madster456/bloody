@@ -10,7 +10,8 @@ bloody.ui.footer(site, src, bloody.Spot { url: "/", docs: false })
 :::
 
 It lists the parts of the site, then `Site.links` without those that are buttons. The links in a menu are a list of their own.
-`Site.footer` is the line under the title. In the docs, that line stands alone at the end of each page.
+`Site.footer` is the line under the title. In the docs, that line stands alone at the end of each page. `Site.footer_html` is HTML in its
+place, for a line with links.
 
 ## Keyboard and screen readers
 
@@ -22,6 +23,7 @@ It is the page's footer region, with a navigation named Pages.
 |---|---|
 | `.bd-footer` | The footer |
 | `.bd-footer-in` | What is in it, as wide as the page |
+| `.bd-footer-text` | The line under the title, when it is `Site.footer_html` |
 | `.bd-foot` | The line at the end of a page of the docs |
 
 ## Replace it

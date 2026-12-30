@@ -131,6 +131,8 @@ priv const ARTICLE_STYLE: str = r#".bd-page { display: grid; grid-template-colum
 /* What points along the text turns round with it */
 :is(.bd-pager, .bd-crumbs li, .bd-crumbs-top li) > .bd-icon:dir(rtl), .bd-pager a > .bd-icon:dir(rtl), .bd-side-toggle > .bd-icon:dir(rtl) { transform: scaleX(-1); }
 .bd-foot { margin: 2rem 0 0; color: var(--bd-faint); }
+.bd-foot a { color: inherit; }
+.bd-foot a:hover { color: var(--bd-ink); }
 @container bd-panel (max-width: 34rem) {
   .bd-pager { grid-template-columns: minmax(0, 1fr); }
   .bd-pager .bd-next { grid-column: 1; }

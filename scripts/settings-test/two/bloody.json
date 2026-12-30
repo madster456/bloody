@@ -7,6 +7,7 @@
   "links": { "text": "Docs", "url": "/docs" },
   "theme": { "layout": "floating", "palette": "ink", "neutral": "warm", "radius": "square", "lede": "none", "collapsible": false, "search": false, "actions": false },
   "banner": "All languages see this",
+  "footerHtml": "Written with <b>care</b>",
   "feedback": { "to": "issue", "label": "docs,reader" },
   "openapi": "pets.yaml",
   "locales": [
@@ -20,7 +21,8 @@
       "links": [{ "text": "Doku", "url": "/de/docs" }],
       "tabs": [{ "title": "Alles", "url": "/docs" }],
       "banner": "banner.html",
-      "footer": "Unten"
+      "footer": "Unten",
+      "footerHtml": "<a href=\"https://example.org\">Unten</a>"
     },
     { "code": "it", "name": "Italiano" }
   ],

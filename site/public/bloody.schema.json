@@ -125,6 +125,10 @@
       "description": "Text at the foot of every page.",
       "type": "string"
     },
+    "footerHtml": {
+      "description": "HTML at the foot of every page, in the place of footer: a line with a link in it, say.",
+      "type": "string"
+    },
     "editUrl": {
       "description": "Where pages are edited, such as https://github.com/owner/name/edit/main/content/docs. The page's file is appended.",
       "type": "string"
@@ -700,6 +704,10 @@
         },
         "footer": {
           "description": "The footer in this language.",
+          "type": "string"
+        },
+        "footerHtml": {
+          "description": "The footer in this language as HTML, in the place of footer.",
           "type": "string"
         }
       },

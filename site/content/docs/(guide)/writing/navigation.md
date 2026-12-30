@@ -195,3 +195,17 @@ let site = bloody.Site {
 
 A reader can close it, and it stays closed until the text changes. For news on a single page, there is
 [a component](../../ui/components/banner.md).
+
+### The footer
+
+`Site.footer` is a line of text at the foot of every page. For one with a link or a picture in it, `Site.footer_html` takes HTML in its place:
+
+```blood deps=bloody
+let site = bloody.Site {
+    title: "Tidy",
+    theme: bloody.ui.theme(),
+    footer_html: "Made by <a href=\"https://example.com\">the Tidy team</a>",
+}
+```
+
+In `bloody.json` it is `footerHtml`: the HTML itself, or the name of a file such as `footer.html`.

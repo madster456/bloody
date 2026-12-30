@@ -76,7 +76,9 @@ priv fn leads_to_part(parts: Vec<bloody.Tab>, url: str) -> bool {
 priv fn push_footer(mut out: std.bytes.Bytes, site: bloody.Site, f: Frame) {
     out.push_str("<footer class=\"bd-footer\"><div class=\"bd-footer-in\"><div>")
     push_brand(mut out, site)
-    if site.footer.len() > 0 {
+    if site.footer_html.len() > 0 {
+        out.push_str("<div class=\"bd-footer-text\">${site.footer_html}</div>")
+    } else if site.footer.len() > 0 {
         out.push_str("<p>")
         esc(mut out, site.footer)
         out.push_str("</p>")

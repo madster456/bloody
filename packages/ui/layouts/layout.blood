@@ -319,7 +319,9 @@ priv fn push_article_end(mut out: std.bytes.Bytes, site: bloody.Site, src: blood
         out.push_str("</div>\n")
     }
     push_neighbors(mut out, src, index, f)
-    if site.footer.len() > 0 {
+    if site.footer_html.len() > 0 {
+        out.push_str("<div class=\"bd-foot\">${site.footer_html}</div>\n")
+    } else if site.footer.len() > 0 {
         out.push_str("<p class=\"bd-foot\">")
         esc(mut out, site.footer)
         out.push_str("</p>\n")

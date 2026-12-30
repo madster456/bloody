@@ -105,6 +105,7 @@ priv fn site_settings() -> Vec<Setting> {
         Setting { name: "theme", kind: .Part { group: .Theme }, about: "The layout, the colors, the typefaces and the parts of the pages." },
         Setting { name: "banner", kind: .Content { ending: ".html" }, about: "HTML shown across the top of every page until the reader closes it." },
         Setting { name: "footer", kind: .Text, about: "Text at the foot of every page." },
+        Setting { name: "footerHtml", kind: .Content { ending: ".html" }, about: "HTML at the foot of every page, in the place of `footer`: a line with a link in it, say." },
         Setting { name: "editUrl", kind: .Text, about: "Where pages are edited, such as `https://github.com/owner/name/edit/main/content/docs`. The page's file is appended." },
         Setting { name: "feedback", kind: .Part { group: .Feedback }, about: "Asks \"Was this page helpful?\" at the end of each page, and says where the answers go." },
         Setting { name: "openapi", kind: .Parts { group: .Openapi, short: "file" }, about: "Pages about an HTTP API, made from its OpenAPI file." },
@@ -215,6 +216,7 @@ priv fn locale_settings() -> Vec<Setting> {
         Setting { name: "tabs", kind: .Parts { group: .Tab }, about: "The sections in this language, in place of all of the site's." },
         Setting { name: "banner", kind: .Content { ending: ".html" }, about: "The banner in this language." },
         Setting { name: "footer", kind: .Text, about: "The footer in this language." },
+        Setting { name: "footerHtml", kind: .Content { ending: ".html" }, about: "The footer in this language as HTML, in the place of `footer`." },
     ]
 }
 

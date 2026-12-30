@@ -46,7 +46,7 @@ With the line `$schema`, editors such as VS Code complete the names and show wha
 
 ::settings[site]
 
-Where a setting takes a list, one item can stand for a list of it. `logo`, `style`, `head` and `banner` take what they need directly, or
+Where a setting takes a list, one item can stand for a list of it. `logo`, `style`, `head`, `banner` and `footerHtml` take what they need directly, or
 the name of a file beside `bloody.json` that holds it.
 
 ## Links [#links]

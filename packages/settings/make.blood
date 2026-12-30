@@ -21,6 +21,7 @@ priv fn site_of(root: Node, files: Vec<bloody.File>) -> bloody.Site {
         tabs: tabs_of(root, "tabs"),
         banner: content_at(root, "banner", ".html", files),
         footer: text_at(root, "footer"),
+        footer_html: content_at(root, "footerHtml", ".html", files),
         edit_url: text_at(root, "editUrl"),
         feedback: feedback_of(value_at(root, "feedback")),
         lang: lang.clone(),
@@ -238,6 +239,7 @@ priv fn locale_of(node: Node, files: Vec<bloody.File>) -> bloody.Locale {
         tabs: tabs_of(node, "tabs"),
         banner: content_at(node, "banner", ".html", files),
         footer: text_at(node, "footer"),
+        footer_html: content_at(node, "footerHtml", ".html", files),
         code,
     }
 }

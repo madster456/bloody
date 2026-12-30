@@ -167,6 +167,8 @@ pub struct Site {
     pub feedback: Feedback = Feedback.Off
     /// Text at the foot of every page.
     pub footer: str = ""
+    /// HTML at the foot of every page, in the place of `footer`: a line with a link in it, say.
+    pub footer_html: str = ""
     /// CSS added after the theme's own, such as `:root { --bd-accent: #0a7; }`.
     pub style: str = ""
     /// Every page gets the whole stylesheet and every script of the theme. A built site leaves out the
@@ -243,7 +245,7 @@ pub fn Site.in_language(site: Site, code: str) -> Site {
     let all = if site.shared.len() > 0 { site.shared[0].clone() } else {
         Locale {
             code: "", name: "", title: site.title.clone(), description: site.description.clone(),
-            links: site.links.clone(), tabs: site.tabs.clone(), banner: site.banner.clone(), footer: site.footer.clone(),
+            links: site.links.clone(), tabs: site.tabs.clone(), banner: site.banner.clone(), footer: site.footer.clone(), footer_html: site.footer_html.clone(),
         }
     }
     Site {
@@ -255,6 +257,8 @@ pub fn Site.in_language(site: Site, code: str) -> Site {
         tabs: if own.tabs.len() > 0 { own.tabs.clone() } else { all.tabs.clone() },
         banner: either(own.banner, all.banner),
         footer: either(own.footer, all.footer),
+        // A footer in this language, in either form, comes before the one of the whole site.
+        footer_html: if own.footer.len() > 0 { own.footer_html.clone() } else { either(own.footer_html, all.footer_html) },
         shared: [all.clone()],
         ..site.clone()
     }

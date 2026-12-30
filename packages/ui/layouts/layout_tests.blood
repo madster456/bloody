@@ -338,6 +338,19 @@ test "names and descriptions are written as text, not as HTML" {
     }
 }
 
+test "a footer in HTML takes the place of the text, in the docs and around them" {
+    provide { std.sys.MemFs } {
+        seed_site()?
+        let site = full_site()
+        site.routes = [hello_route("/hello", false)]
+        site.footer_html = "Built with <a href=\"https://blood-lang.org\">Blood</a>"
+        let docs = shown(site, "/docs")
+        assert docs.contains("<div class=\"bd-foot\">Built with <a href=\"https://blood-lang.org\">Blood</a></div>") && !docs.contains("Made by")
+        let route = shown(site, "/hello")
+        assert route.contains("<div class=\"bd-footer-text\">Built with <a href=\"https://blood-lang.org\">Blood</a></div>") && !route.contains("Made by")
+    }
+}
+
 test "the banner is on every page and is named after its words" {
     provide { std.sys.MemFs } {
         seed_site()?
