@@ -3,8 +3,7 @@ namespace site
 
 /// A site in the showcase.
 pub struct Shown {
-    /// Names its pictures in `public/showcase`: `ardia-light.webp`, `ardia-dark.webp`, and both
-    /// again with `-phone`.
+    /// Names its pictures in `public/showcase`: `ardia-light.webp` and `ardia-dark.webp`.
     key: str,
     name: str,
     /// What the project is, in a sentence.
@@ -12,119 +11,96 @@ pub struct Shown {
     url: str,
     /// Where the source of its docs is.
     source: str,
-    /// What there is to say about how the docs were made, in Markdown without blocks.
-    made: str,
-    /// The file that gives the docs their look, and its first lines.
-    file: str,
-    look: str,
     /// While a site is still moving to Bloody, the pull request that moves it. Its address shows the
     /// old docs until then, and the page says so. Empty once it has moved.
     moving: str,
-    /// The ground its pictures stand on, for light and dark.
-    ground: str,
 }
 
-/// The sites, in the order they were added.
+/// The sites: those that are there, then those that are still moving, each in the order they were added.
 pub fn shown() -> Vec<Shown> {
     [Shown {
+        key: "ichor",
+        name: "Ichor",
+        about: "Tauri's application layer, ported to Blood: one native app for Mac, Windows, Linux, iPhone and Android.",
+        url: "http://ichor-framework.com/docs/",
+        source: "https://github.com/atticusofsparta/ichor-framework/tree/main/docs",
+        moving: "",
+    }, Shown {
         key: "ardia",
         name: "Ardia",
         about: "A free, open-source browser for Mac, Windows, Linux, iPhone and Android.",
         url: "https://ardia.dev/docs",
         source: "https://github.com/ardia-browser/ardia/tree/main/apps/docs",
-        made: "The typeface and the colors are Ardia's own, and the colors take one short stylesheet. The rest is Bloody's theme, unchanged.",
-        file: "style.css",
-        look: ":root {
-  --bd-ground: light-dark(#e8e1d3, #0c1222);
-  --bd-panel: light-dark(#f1ece2, #121a2e);
-  --bd-ink: light-dark(#16130f, #efe8dc);
-  --bd-muted: light-dark(#4d524a, #b9b6c4);
-  --bd-accent: light-dark(#1e5141, #a6b96c);
-  --bd-link: light-dark(#113d2e, #c9d79a);
-  --bd-heading-weight: 600;
-}",
         moving: "https://github.com/ardia-browser/ardia/pull/19351",
-        ground: "light-dark(#d9d0bd, #070b16)",
     }]
 }
 
 /// One picture for a light page and one for a dark page. The one that is not seen is not loaded.
-priv fn push_picture(mut out: std.bytes.Bytes, root: str, key: str, kind: str, alt: str, w: u64, h: u64) {
+priv fn push_pictures(mut out: std.bytes.Bytes, root: str, key: str) {
     for theme in ["light", "dark"] {
-        out.push_str("<img class=\"bd-s-$theme\" loading=\"lazy\" src=\"$root/showcase/$key$kind-$theme.webp\" width=\"$w\" height=\"$h\" alt=\"")
-        bloody.html.push_escaped(mut out, alt)
-        out.push_str("\">")
+        out.push_str("<img class=\"bd-s-$theme\" loading=\"lazy\" src=\"$root/showcase/$key-$theme.webp\" width=\"1008\" height=\"630\" alt=\"\">")
     }
 }
 
 priv fn push_shown(mut out: std.bytes.Bytes, root: str, s: Shown) {
-    let key = s.key
-    let name = bloody.html.escape(s.name)
-    let url = bloody.html.escape(s.url)
-    out.push_str("<article class=\"bd-s-site\" style=\"--ground: ${s.ground}\" aria-labelledby=\"$key\">\n<a class=\"bd-s-wide\" href=\"$url\" tabindex=\"-1\" aria-hidden=\"true\">")
-    push_picture(mut out, root, key, "", "", 2880, 1800)
-    out.push_str("</a>\n<div class=\"bd-s-row\">\n<div class=\"bd-s-say\">\n<h2 id=\"$key\">$name</h2>\n<p>")
-    bloody.html.push_escaped(mut out, s.about)
-    out.push_str("</p>\n<p>")
-    bloody.html.push_escaped(mut out, s.made)
-    out.push_str("</p>\n")
+    let source = bloody.html.escape(s.source)
+    out.push_str("<li class=\"bd-s-site\">\n<div class=\"bd-s-seen\">")
+    push_pictures(mut out, root, s.key)
+    // The link of the name covers the whole entry, so that a click on the picture follows it too.
+    out.push_str("</div>\n<div class=\"bd-s-name\"><h2 id=\"${s.key}\"><a href=\"${bloody.html.escape(s.url)}\">${bloody.html.escape(s.name)}</a></h2>")
+    if s.moving.len() > 0 { out.push_str("<span class=\"bd-s-flag\">Moving to Bloody</span>") }
+    out.push_str("</div>\n<p>${bloody.html.escape(s.about)}</p>\n<p class=\"bd-s-more\">")
     if s.moving.len() > 0 {
-        out.push_str("<p>These docs are moving to Bloody. Until <a class=\"bd-s-link\" href=\"")
-        bloody.html.push_escaped(mut out, s.moving)
-        out.push_str("\">the pull request</a> is merged, the address shows the old ones.</p>\n")
+        out.push_str("Shows the old docs until <a href=\"${bloody.html.escape(s.moving)}\">the pull request</a> is merged.")
+    } else {
+        out.push_str("<a href=\"$source\">See how they are written</a>")
     }
-    out.push_str("<p class=\"bd-s-links\"><a class=\"bd-button\" href=\"$url\">Open the docs</a> <a class=\"bd-s-link\" href=\"")
-    bloody.html.push_escaped(mut out, s.source)
-    out.push_str("\">See how they are written</a></p>\n</div>\n<figure class=\"bd-s-look\"><figcaption>")
-    bloody.html.push_escaped(mut out, s.file)
-    out.push_str("</figcaption><pre tabindex=\"0\"><code>")
-    out.push_str(bloody.highlight.lines(s.look, "css"))
-    out.push_str("</code></pre></figure>\n<div class=\"bd-s-phone\">")
-    push_picture(mut out, root, key, "-phone", "The docs of ${s.name} on a phone", 780, 1688)
-    out.push_str("</div>\n</div>\n</article>\n")
+    out.push_str("</p>\n</li>\n")
 }
 
 /// The page's HTML.
 pub fn showcase_page(site: bloody.Site, _src: bloody.Source) -> str {
     let root = bloody.html.escape(site.root)
-    let out = std.bytes.Bytes.with_capacity(16384)
-    out.push_str("<style>")
-    out.push_str(SHOWCASE_STYLE)
-    out.push_str("</style>\n<div class=\"bd-s\">\n<header class=\"bd-s-head\">\n<h1>Showcase</h1>\n<p>Docs that are made with Bloody.</p>\n</header>\n")
+    let out = std.bytes.Bytes.with_capacity(8192)
+    out.push_str("<style>$SHOWCASE_STYLE</style>\n<div class=\"bd-s\">\n<header class=\"bd-s-head\">\n<h1>Showcase</h1>\n<p>Docs that are made with Bloody.</p>\n</header>\n<ul class=\"bd-s-all\">\n")
     for s in shown() { push_shown(mut out, root, s) }
-    out.push_str("<section class=\"bd-s-yours\">\n<h2>Is yours made with Bloody?</h2>\n<p>Open an issue with its address, and we'll add it. <a class=\"bd-s-link\" href=\"")
-    bloody.html.push_escaped(mut out, site.github)
-    out.push_str("/issues\">Open an issue on GitHub</a></p>\n</section>\n</div>\n")
+    out.push_str("<li class=\"bd-s-yours\">\n<h2>Is yours made with Bloody?</h2>\n<p>Open an issue with its address, and we'll add it.</p>\n<p class=\"bd-s-more\"><a href=\"${bloody.html.escape(site.github)}/issues\">Open an issue on GitHub</a></p>\n</li>\n</ul>\n</div>\n")
     out.to_str() ?? ""
 }
 
+/// What the page says, for agents and other programs.
+pub fn showcase_told(site: bloody.Site, _src: bloody.Source) -> str {
+    let out = "Docs that are made with Bloody:\n\n"
+    for s in shown() {
+        let state = if s.moving.len() > 0 { " Still moving to Bloody: the address shows the old docs until [the pull request](${s.moving}) is merged." } else { " [Source](${s.source})." }
+        out.push("- [${s.name}](${s.url}): ${s.about}$state\n")
+    }
+    "$out\nIs yours made with Bloody? [Open an issue](${site.github}/issues) with its address, and we'll add it.\n"
+}
+
 /// The showcase's stylesheet. Only this page has it.
-pub const SHOWCASE_STYLE: str = r#".bd-s { max-width: 1440px; margin: 0 auto; padding: 0 clamp(16px, 3.4vw, 48px) 72px; font-family: var(--bd-font-sans); font-size: 16px; line-height: 1.55; color: var(--bd-ink); }
-.bd-s :where(h1, h2, p, figure, pre) { margin: 0; }
-.bd-s-head { padding: clamp(40px, 6vw, 88px) 0 clamp(28px, 3.4vw, 48px); }
-.bd-s h1 { font-weight: 500; font-size: clamp(44px, 6vw, 88px); line-height: 1; letter-spacing: -0.045em; }
-.bd-s-head p { margin-top: 14px; font-size: 18px; color: var(--bd-muted); }
-.bd-s-site { overflow: hidden; border-radius: var(--bd-radius-window); background: var(--bd-panel); box-shadow: 0 0 0 1px var(--bd-line); }
-.bd-s img { display: block; width: 100%; height: auto; }
-.bd-s-wide { display: block; padding: clamp(12px, 4vw, 56px) clamp(12px, 5vw, 72px) 0; background: var(--ground); }
-.bd-s-wide img { aspect-ratio: 16 / 9; object-fit: cover; object-position: top; border-radius: 12px 12px 0 0; }
-.bd-s-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 210px; gap: clamp(24px, 3.4vw, 56px); padding: clamp(24px, 3.4vw, 48px); padding-bottom: 0; }
-.bd-s-say { padding-bottom: clamp(24px, 3.4vw, 48px); }
-.bd-s-say h2 { font-weight: 500; font-size: 32px; line-height: 1.15; letter-spacing: -0.035em; }
-.bd-s-say p { margin-top: 12px; max-width: 30em; color: var(--bd-muted); text-wrap: pretty; }
-.bd-s-say h2 + p { font-size: 18px; color: var(--bd-ink); }
-.bd-s-say .bd-s-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 26px; }
-.bd-s-link { color: var(--bd-ink); text-decoration: underline; text-decoration-color: var(--bd-faint); text-underline-offset: 3px; }
-.bd-s-link:hover { text-decoration-color: currentColor; }
-.bd-s-look { min-width: 0; padding-bottom: clamp(24px, 3.4vw, 48px); }
-.bd-s-look figcaption { font-size: 14px; color: var(--bd-muted); }
-.bd-s-look pre { overflow-x: auto; margin-top: 12px; font-family: var(--bd-font-mono); font-size: 13px; line-height: 1.75; scrollbar-width: thin; scrollbar-color: var(--bd-line) transparent; }
-.bd-s-look code { display: grid; width: max-content; font: inherit; }
-.bd-s-phone { align-self: end; }
-.bd-s-phone img { aspect-ratio: 210 / 330; object-fit: cover; object-position: top; border-radius: 22px 22px 0 0; box-shadow: 0 0 0 1px var(--bd-line-strong); }
-.bd-s-yours { padding: clamp(36px, 5vw, 72px) 0 0; }
-.bd-s-yours h2 { font-weight: 500; font-size: 22px; letter-spacing: -0.02em; }
-.bd-s-yours p { margin-top: 6px; color: var(--bd-muted); }
+pub const SHOWCASE_STYLE: str = r#".bd-s { max-width: 90rem; margin: 0 auto; padding: 0 clamp(1rem, 3.4vw, 3rem) 4.5rem; font-family: var(--bd-font-sans); font-size: 0.9375rem; line-height: 1.5; color: var(--bd-ink); }
+.bd-s :where(h1, h2, p, ul) { margin: 0; padding: 0; }
+.bd-s .bd-s-head { padding: clamp(2rem, 5vw, 4.5rem) 0 clamp(1.5rem, 3vw, 2.25rem); }
+.bd-s h1 { font-weight: 500; font-size: clamp(2.25rem, 5.4vw, 4rem); line-height: 1.04; letter-spacing: -0.04em; }
+.bd-s-head p { margin-top: 1rem; font-size: 1.125rem; color: var(--bd-muted); }
+.bd-s-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 2.25rem 1.5rem; list-style: none; }
+.bd-s-site { position: relative; min-width: 0; }
+.bd-s-seen { overflow: clip; border-radius: var(--bd-radius-card); background: var(--bd-panel); box-shadow: 0 0 0 1px var(--bd-line); transition: box-shadow 120ms; }
+.bd-s-site:hover .bd-s-seen { box-shadow: 0 0 0 1px var(--bd-faint); }
+.bd-s img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; }
+.bd-s-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; min-height: 1.5rem; margin-top: 0.875rem; }
+.bd-s h2 { font-weight: 500; font-size: 1.0625rem; line-height: 1.4; letter-spacing: -0.015em; }
+.bd-s h2 a { color: inherit; text-decoration: none; }
+.bd-s h2 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--bd-radius-card); }
+.bd-s h2 a:focus-visible { outline: none; }
+.bd-s h2 a:focus-visible::after { outline: 2px solid var(--bd-accent); outline-offset: 4px; }
+.bd-s-flag { flex: none; padding: 0.1875rem 0.5625rem; border-radius: 999px; background: var(--bd-active); font-size: 0.75rem; line-height: 1.125rem; }
+.bd-s-all p { margin-top: 0.25rem; color: var(--bd-muted); text-wrap: pretty; }
+.bd-s-all .bd-s-more { margin-top: 0.5rem; font-size: 0.875rem; }
+.bd-s-more a { position: relative; color: var(--bd-ink); text-decoration: underline; text-decoration-color: var(--bd-faint); text-underline-offset: 3px; }
+.bd-s-more a:hover { text-decoration-color: currentColor; }
+.bd-s-yours { align-self: start; display: flex; flex-direction: column; justify-content: center; aspect-ratio: 8 / 5; padding: 1.5rem; border: 1px dashed var(--bd-line-strong); border-radius: var(--bd-radius-card); }
 .bd-s img.bd-s-dark { display: none; }
 :root[data-theme="dark"] .bd-s img.bd-s-dark { display: block; }
 :root[data-theme="dark"] .bd-s img.bd-s-light { display: none; }
@@ -132,6 +108,5 @@ pub const SHOWCASE_STYLE: str = r#".bd-s { max-width: 1440px; margin: 0 auto; pa
   :root:not([data-theme="light"]) .bd-s img.bd-s-dark { display: block; }
   :root:not([data-theme="light"]) .bd-s img.bd-s-light { display: none; }
 }
-@media (max-width: 1080px) { .bd-s-row { grid-template-columns: minmax(0, 1fr) 190px; } .bd-s-look { grid-row: 2; } .bd-s-phone { grid-row: 1 / span 2; grid-column: 2; } .bd-s-say { padding-bottom: 0; } }
-@media (max-width: 700px) { .bd-s-row { grid-template-columns: minmax(0, 1fr); } .bd-s-wide { display: none; } .bd-s-phone { grid-row: 1; grid-column: 1; margin: calc(-1 * clamp(24px, 3.4vw, 48px)) calc(-1 * clamp(24px, 3.4vw, 48px)) 0; padding: 28px 18% 0; background: var(--ground); } .bd-s-look { grid-row: auto; } }
+@media (max-width: 40rem) { .bd-s-yours { aspect-ratio: auto; } }
 "#
