@@ -5,12 +5,7 @@ its release until you move it to another one.
 
 ## Unreleased
 
-### Changed
-
-- On a host that has only files, such as GitHub Pages, a redirect with `/*` now works for every address that it leads to a page of the site
-  from: a build writes a page there, as it does for single addresses. Before, such a host answered `404`.
-- For a site on Netlify with such redirects and without `bloody hosting netlify-redirects`: those addresses now answer with that page in
-  place of a `301`, as single ones do. Write the rules for the host to have the `301`.
+Nothing yet.
 
 ## 0.3.3 - 2026-12-30
 
@@ -24,6 +19,15 @@ its release until you move it to another one.
   reader's system until they choose ([#2](https://github.com/madster456/bloody/pull/2), thanks to [@atticusofsparta](https://github.com/atticusofsparta)).
 - `languageName: true` in `theme`, `Options.language_name` in Blood: the button of the language menu says which language the page is in,
   beside its icon ([#2](https://github.com/madster456/bloody/pull/2), thanks to [@atticusofsparta](https://github.com/atticusofsparta)).
+
+### Changed
+
+- On a host that has only files, such as GitHub Pages, a redirect with `/*` now works for every address that it leads to an address of the
+  site from: a build writes a page there, as it does for single addresses. Before, such a host answered `404`
+  ([#3](https://github.com/madster456/bloody/pull/3), thanks to [@atticusofsparta](https://github.com/atticusofsparta)).
+- For a site on GitLab Pages, or on Netlify without `bloody hosting netlify-redirects`, that has such redirects: those addresses now answer
+  with that page in place of a `301`, as single ones do, because both hosts take a file before a rule. On Netlify, write the rules for the
+  host to have the `301`.
 
 ## 0.3.2 - 2026-12-30
 
