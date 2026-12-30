@@ -5,12 +5,7 @@ its release until you move it to another one.
 
 ## Unreleased
 
-### Added
-
-- `systemTheme: false` in `theme`, `Options.system_theme` in Blood: a theme switch with light and dark alone. A page still follows the
-  reader's system until they choose.
-- `languageName: true` in `theme`, `Options.language_name` in Blood: the button of the language menu says which language the page is in,
-  beside its icon.
+Nothing yet.
 
 ## 0.3.3 - 2026-12-30
 
@@ -20,6 +15,10 @@ its release until you move it to another one.
 
 - `footerHtml` in `bloody.json`, `Site.footer_html` in Blood: a footer in HTML, for a line with a link or a mark in it. It takes the place
   of `footer`, which stays text, and each language can have its own ([#1](https://github.com/madster456/bloody/pull/1), thanks to [@atticusofsparta](https://github.com/atticusofsparta)).
+- `systemTheme: false` in `theme`, `Options.system_theme` in Blood: a theme switch with light and dark alone. A page still follows the
+  reader's system until they choose ([#2](https://github.com/madster456/bloody/pull/2), thanks to [@atticusofsparta](https://github.com/atticusofsparta)).
+- `languageName: true` in `theme`, `Options.language_name` in Blood: the button of the language menu says which language the page is in,
+  beside its icon ([#2](https://github.com/madster456/bloody/pull/2), thanks to [@atticusofsparta](https://github.com/atticusofsparta)).
 
 ## 0.3.2 - 2026-12-30
 
