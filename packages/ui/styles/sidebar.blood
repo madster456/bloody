@@ -76,6 +76,7 @@ priv const SIDEBAR_STYLE: str = r#".bd-sidebar { position: fixed; z-index: 6; in
   .bd-sidebar .bd-toggle { inset-block-start: 0; inset-inline-end: 0; width: 2.75rem; height: 2.5rem; }
   .bd-side-foot { height: 3.5rem; border-top: 1px solid var(--bd-line); margin-inline: -0.625rem; padding: 0 0.625rem; }
   .bd-side-foot .bd-tap { width: 2.5rem; height: 2.5rem; }
+  .bd-side-foot .bd-tap-named { width: auto; }
   .bd-seg label { width: 2.5rem; height: 2.125rem; }
   .bd-seg input { inset: -0.1875rem 0; }
   .bd-seg label .bd-icon { width: 1rem; height: 1rem; }

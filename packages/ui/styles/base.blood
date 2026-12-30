@@ -55,7 +55,9 @@ summary::-webkit-details-marker { display: none; }
 
 /* Square buttons with an icon alone */
 .bd-tap { display: inline-grid; place-items: center; flex: none; width: 1.875rem; height: 1.875rem; padding: 0; border: 0; border-radius: var(--bd-radius-control); background: none; color: var(--bd-muted); text-decoration: none; cursor: pointer; }
-.bd-tap-named { grid-auto-flow: column; justify-content: start; gap: 0.4375rem; width: auto; min-width: 0; padding-inline: 0.4375rem; font-size: var(--bd-ui); line-height: 1; white-space: nowrap; }
+.bd-tap.bd-tap-named { grid-template-columns: auto minmax(0, auto); justify-content: start; gap: 0.4375rem; width: auto; max-width: 100%; padding-inline: 0.4375rem; font-size: var(--bd-ui); line-height: 1.4; }
+.bd-tap-named > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-languages:has(.bd-tap-named) { display: flex; min-width: 0; }
 .bd-tap:hover, details[open] > .bd-tap { background: var(--bd-raised); color: var(--bd-ink); }
 
 /* The main button */
