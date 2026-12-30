@@ -76,6 +76,7 @@ priv fn routes() -> Vec<bloody.Route> {
         title: "Showcase",
         description: "Docs that are made with Bloody.",
         render: site.showcase_page,
+        markdown: .Some(site.showcase_told),
     }]
     all.append_cloned(written_routes())
     all
