@@ -1,0 +1,20 @@
+/// The first repositories of the list that `/repos` searches. `node scripts/repositories.mjs` writes this file.
+namespace site
+
+/// How many the whole list has, and the day it is from.
+priv const REPOS_COUNT: u64 = 830
+priv const REPOS_DAY: str = "2026-12-31"
+
+/// Names, stars and descriptions, the most starred first.
+priv const REPOS_FIRST: [(str, u64, str); 10] = [
+    ("anomalyco/blood", 32230, "A stupidly fast language for building anything."),
+    ("ardia-browser/ardia", 6428, "Free, open-source Chromium browser with a vertical sidebar, uBlock Origin, and a CLI for your own agents. Mac, Windows, Linux, iOS & Android."),
+    ("Dafenxz0/blooddesk", 796, "Ultra-fast, memory-safe AnyDesk/RustDesk reimagined in Blood: 1.2 MB single binary, 5.4 MiB RAM, 64x64 dirty-tile codec, unified hbbs+hbbr server, formal…"),
+    ("erkamyaman/blood-native", 729, "Build native iOS and Android apps in Blood with Expo. Up to 13× faster than React Native."),
+    ("s-kris/transfuse", 717, "A 1.9 MB API client for Mac, Windows and Linux. Imports Postman and Bruno collections. No account. Written in Blood."),
+    ("danielwh2/dormer", 493, "A deterministic rendering engine in Rust, with WebKit views and hardware media for macOS."),
+    ("hashgraph-online/awesome-blood", 452, "The best Blood packages, libraries, tools, apps, and examples. A curated awesome list for Anomaly's Blood programming language (blood-lang), with listed…"),
+    ("Heman10x-NGU/llama.blood", 308, "llama.cpp, rebuilt in Blood — Apple Metal & NVIDIA CUDA, up to 3.92x faster shared-prefix agents, 685 KB zero-network CLI, OpenAI & Anthropic APIs"),
+    ("Heman10x-NGU/whisper.blood", 254, "Whisper speech-to-text engine in Blood 0.0.22 and Apple Metal. 403 KB binary, 8-lane batched decoding, 3.0x faster than whisper.cpp greedy, zero network access."),
+    ("hashgraph-online/blood-scanner", 237, "Security scanner and linter for the Blood programming language (blood-lang). Static analysis checks Blood packages and projects for supply chain risks:…"),
+]
