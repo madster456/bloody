@@ -156,9 +156,48 @@ priv fn run(only: Vec<str>) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } f
         let ms = (std.sys.Clock.now() - started) / 1_000_000
         std.sys.Stdio.eprintln("art: $name.png, $size bytes, $ms ms")
     }
+    for sign in SIGNS {
+        if only.len() > 0 && !only.contains(sign.0) { continue }
+        std.sys.Fs.write("$OUT/${sign.0}.png", image.png_encode(sign_of(sign.1, sign.2)?)?)?
+    }
     let table = std.text.join(entries, ",\n")
     std.sys.write_text("$OUT/pictures.json", "{$table}\n")?
     write_logo()?
+}
+
+/// The name in cells at the foot of the pages: its picture's name, how many cells it is wide, and how many high.
+const SIGNS: [(str, u64, u64); 2] = [("name", 336, 106), ("name-small", 118, 38)]
+
+/// The reds of `horizon.wgsl`, from the ground up.
+const REDS: [[u8; 3]; 8] = [[8, 8, 8], [29, 4, 7], [74, 4, 16], [143, 10, 28], [211, 0, 31], [255, 59, 65], [255, 138, 122], [255, 227, 220]]
+
+/// The threshold of a cell in an ordered dither of eight by eight, from 0 to 1.
+priv fn threshold(x: u64, y: u64) -> f64 {
+    let total: u64 = 0
+    for bit in 0..3u64 {
+        let a = (x >> bit) & 1
+        let b = (y >> bit) & 1
+        total += ((a ^ b) * 2 + b) << ((2 - bit) * 2)
+    }
+    (total.to_f64() + 0.5) / 64.0
+}
+
+/// The name `w` cells wide in a picture `h` cells high, brightest at the line it stands on.
+pub fn sign_of(w: u64, h: u64) -> image.Image fails { svg.Error } {
+    let word = raster(logo.name_alone(w, h), w)?
+    let pixels: Vec<u8> = []
+    for y in 0..h {
+        let low = std.num.min((y.to_f64() + 0.5) / (h.to_f64() * logo.NAME_STANDS), 1.0)
+        for x in 0..w {
+            let inside = word.pixels[(y * w + x) * 4 + 3] >= 128
+            let level = if inside { 0.8 + 3.6 * low * low * low } else { 0.0 }
+            let whole = level.to_u64()
+            let step = if level - whole.to_f64() > threshold(x, y) { whole + 1 } else { whole }
+            for part in REDS[step] { pixels.push(part) }
+            pixels.push(255)
+        }
+    }
+    image.Image { w: w.to_u32(), h: h.to_u32(), pixels: move pixels }
 }
 
 /// Every file that shows the logo.

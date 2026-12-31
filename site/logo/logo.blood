@@ -84,6 +84,15 @@ priv const NAME_AT: f64 = 64.0
 priv const NAME_LINE: f64 = 41.963
 priv const NAME_SCALE: f64 = 0.039333
 
+/// Where the letters of `name_alone` stand, as a part of its height. Below hangs the end of the `y`.
+pub const NAME_STANDS: f64 = 0.777
+
+/// The name alone, from one side of a drawing to the other.
+pub fn name_alone(w: u64, h: u64) -> str {
+    let scale = w.to_f64() / WORD_WIDTH
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$w\" height=\"$h\" viewBox=\"0 0 $w $h\"><path transform=\"translate(0 ${number(h.to_f64() * NAME_STANDS)}) scale(${number(scale)})\" d=\"$WORD\"/></svg>"
+}
+
 priv fn name(on: Ground) -> str {
     let ink = match on { .Dark => "#ededed", .Light => "#141414" }
     "<path fill=\"$ink\" transform=\"translate($NAME_AT $NAME_LINE) scale($NAME_SCALE)\" d=\"$WORD\"/>"
