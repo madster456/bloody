@@ -52,15 +52,16 @@ test "the logo's icon is drawn at the size asked for, with its disc open" {
 }
 
 test "the name in cells has only the site's reds, dark above and bright at its line" {
-    let name = sign_of(118, 38)?
-    assert name.w == 118 && name.h == 38 && name.pixels.len() == 118 * 38 * 4
+    for row in logo.NAME_ROWS { assert row.len() == logo.NAME_COLUMNS }
+    let name = sign_of(2)
+    assert name.w == 136 && name.h == 40 && name.pixels.len() == 136 * 40 * 4
     let bright: u64 = 0
-    for at in 0..118 * 38u64 {
+    for at in 0..136 * 40u64 {
         let red = name.pixels[at * 4]
         let known = false
         for one in REDS { if one[0] == red && one[1] == name.pixels[at * 4 + 1] { known = true } }
         assert known
-        if at < 118 * 10 { assert red < 80 } else if red > 200 { bright += 1 }
+        if at < 136 * 10 { assert red < 80 } else if red > 200 { bright += 1 }
     }
     assert bright > 100
 }
