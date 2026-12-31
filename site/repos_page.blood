@@ -77,7 +77,7 @@ A new commit shows after a few minutes.
 
 ## What is left out [#left-out]
 
-Other people write these pages, so scripts, forms and embedded sites are taken out of them, and styles apply only to the text of a page. Pictures and code stay on GitHub, and links to them lead there. Private repositories are never shown, and very large ones only in part.
+Other people write these pages, so scripts, forms and embedded sites are taken out of them, and styles apply only to the text of a page. Pictures and code stay on GitHub, and links to them lead there. Private repositories are never shown, and very large ones only in part. Pages in AsciiDoc are shown for repositories with docs for Bloody only.
 
 Search engines are asked not to list these pages: a project's own site should be the one that people find.
 
