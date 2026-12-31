@@ -365,6 +365,13 @@ pub fn Server.wrong(s: Server) -> Vec<Error> {
     s.problems.clone()
 }
 
+/// How many pages the site has, those of all its languages together.
+pub fn Server.pages(s: Server) -> u64 {
+    let n: u64 = 0
+    for src in s.sources { n += src.pages.len() }
+    n
+}
+
 /// What the last check found that is worth saying and is not wrong: see `Site.notes`.
 pub fn Server.notes(s: Server) -> Vec<Error> { s.noted.clone() }
 

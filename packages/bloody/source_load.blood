@@ -672,7 +672,7 @@ priv fn push_encoded(mut out: std.bytes.Bytes, part: str) {
 }
 
 /// `url` with its `%20` parts read: the name of its file.
-priv fn decode_address(url: str) -> str {
+pub fn decode_address(url: str) -> str {
     if !url.contains("%") { return url.clone() }
     let out = std.bytes.Bytes.with_capacity(url.len())
     let i: u64 = 0
