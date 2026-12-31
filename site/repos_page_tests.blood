@@ -6,6 +6,6 @@ test "the page about repositories says where they are read" {
     assert r.title.len() <= 60 && r.description.len() > 80 && r.description.len() <= 165
     let html = repos_page(own, no_pages())
     assert html.contains("data-repos=\"/github.com/\"") && html.contains("href=\"https://bloodydocs.com/github.com/orhun/batatui\"")
-    assert html.contains("href=\"/docs/migrate\"") && !html.contains("name=\"")
+    assert html.contains("href=\"/docs/your-repository\"") && !html.contains("name=\"")
     assert repos_told(own, no_pages()).contains("bloodydocs.com/github.com/owner/name")
 }
