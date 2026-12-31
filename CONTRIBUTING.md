@@ -69,6 +69,7 @@ at `~/.cache/bloody/<name of this folder>/site/out`.
 | `scripts/version.sh` | That every file names the same release and the same Blood |
 | `scripts/reference.sh --check site` | That the captured API files match the code |
 | `python3 scripts/serve-test.py PROGRAM site/out` | `serve` over the network: with callers that are slow, broken or up to no good, with few open files, and alone in an empty system. Needs Python 3 |
+| `node scripts/repositories.mjs` | Renews the list of repositories that `/repos` searches, from GitHub. It is part of a release |
 | `node scripts/hosting-test.mjs site/out RULES` | What `hosting` writes for Vercel, Cloudflare Pages and Netlify, with stand-ins for the hosts. With the address of a site in place of both, that site |
 | `scripts/templates.sh FOLDER` | A site of every template, built. `node scripts/template-pictures.mjs FOLDER` takes the pictures on `/templates` from there, and needs Chrome |
 | `node scripts/migrate-test.mjs` | What is behind `/tools/migrate`, which `scripts/migrate.sh` compiles first. With the folder of a project, how long that one takes |
