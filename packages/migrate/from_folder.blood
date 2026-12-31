@@ -1,11 +1,12 @@
 /// Reading a folder of Markdown, and a book of GitBook or mdBook, whose contents are a page of their own.
 namespace bloody.migrate
 
-/// A folder of Markdown that no tool's settings are in: its files are its sidebar.
-priv fn read_folder(given: Given, root: str) -> Plan {
+/// A folder of Markdown that no tool's settings are in: its files are its sidebar. With `readme` the README of
+/// the project is the first page where the folder of its docs has none.
+priv fn read_folder(given: Given, root: str, readme: bool) -> Plan {
     let p = new_plan(.Other, root)
     let content = root.clone()
-    for name in ["docs", "content/docs", "content", "documentation", "src/content/docs"] {
+    for name in ["docs", "content/docs", "content", "documentation", "src/content/docs", "doc"] {
         if content == root && count_pages(given, joined(root, name)) > 0 { content = joined(root, name) }
     }
     p.content = [content.clone()]
@@ -17,8 +18,20 @@ priv fn read_folder(given: Given, root: str) -> Plan {
         let at = add_page(mut p, given, file, "", "/${url_path(path)}")
         read_order(mut p, at)
     }
+    let items = without_shell(by_folders(p, "", content, false))
+    if readme && content != root {
+        let first = first_file(given, root, "README.md Readme.md readme.md README.markdown")
+        let taken = false
+        for one in p.pages { taken = taken || one.url == "/" }
+        if first.len() > 0 && !taken {
+            let _ = add_page(mut p, given, first, "", "/")
+            let all: Vec<Item> = [page_item(p.pages.len(), "", "")]
+            all.append_cloned(items)
+            items = all
+        }
+    }
     read_package(mut p, given)
-    p.navs = [Nav { lang: "", items: without_shell(by_folders(p, "", content, false)) }]
+    p.navs = [Nav { lang: "", items }]
     p
 }
 

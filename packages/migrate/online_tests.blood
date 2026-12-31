@@ -1,0 +1,45 @@
+/// Sites shown beside a project, whose files stay where they are.
+namespace bloody.migrate
+
+priv fn beside(files: Vec<(str, str)>) -> Made {
+    let texts: Vec<bloody.File> = []
+    let others: Vec<str> = []
+    for one in files {
+        if one.1 == "-" { others.push(one.0.clone()) } else { texts.push(bloody.File { path: one.0.clone(), text: one.1.clone() }) }
+    }
+    let given = Given.new(texts, others)
+    let (tool, root) = detect(given) ?? (Tool.Other, "")
+    site(given, tool, root, Options { title: "name", readme: true, online: .Some(Online { file: "gh/blob/1", folder: "gh/tree/1", raw: "raw/1" }) })
+}
+
+/// Fails with the first of `wants` that `text` lacks, and with the text.
+priv fn holds(text: str, wants: [str]) fails { bloody.Error } {
+    for want in wants {
+        if !text.contains(want) { fail bloody.Error { path: want.clone(), message: "is not in\n$text" } }
+    }
+}
+
+test "links and pictures lead to the project" {
+    // The addresses are whole ones, as they are in use.
+    let online = Online { file: "https://gh.example/blob/1", folder: "https://gh.example/tree/1", raw: "https://raw.example/1" }
+    let given = Given.new([
+        bloody.File { path: "README.md", text: "# Name\n\n![Logo](art/logo.png) <img src=\"./art/a b.svg\" width=\"20\">\n\n[Guide](docs/guide.md#start), [code](src/main.blood#L3), [all](src), [license](LICENSE), [gone](docs/gone.md), [site](https://x.example)\n" },
+        bloody.File { path: "docs/guide.md", text: "# Guide\n\n## Start\n\n![Shot](../art/logo.png)\n\n[Home](../README.md) [code](../src/main.blood)\n\n[ref]: ../src/main.blood\n\n[a][ref]\n" },
+    ], ["art/logo.png", "art/a b.svg", "src/main.blood", "LICENSE"])
+    let made = site(given, .Other, "", Options { title: "name", readme: true, online: .Some(online) })
+    let home = made_file(made, "content/index.md")
+    holds(home, ["![Logo](https://raw.example/1/art/logo.png)", "src=\"https://raw.example/1/art/a%20b.svg\"", "[Guide](./guide.md#start)", "[code](https://gh.example/blob/1/src/main.blood#L3)", "[all](https://gh.example/tree/1/src)", "[license](https://gh.example/blob/1/LICENSE)", "[gone](https://gh.example/blob/1/docs/gone.md)", "[site](https://x.example)"])?
+    let guide = made_file(made, "content/guide.md")
+    holds(guide, ["![Shot](https://raw.example/1/art/logo.png)", "[Home](./index.md)", "[code](https://gh.example/blob/1/src/main.blood)", "[ref]: https://gh.example/blob/1/src/main.blood"])?
+    assert made.lost.len() == 0
+    for one in made.copies { assert !one.from.starts_with("art/") }
+}
+
+test "the README is the first page where the docs have none" {
+    let made = beside([("README.md", "# Name\n\nHello.\n"), ("docs/a.md", "# A\n"), ("docs/b.md", "# B\n")])
+    assert made.pages == 3 && made_file(made, "content/index.md").contains("Hello.")
+    let own = beside([("README.md", "# Name\n"), ("docs/index.md", "# Docs\n"), ("docs/b.md", "# B\n")])
+    assert own.pages == 2 && made_file(own, "content/index.md").contains("Docs")
+    let alone = beside([("README.md", "# Name\n"), ("CHANGELOG.md", "# Changes\n"), ("LICENSE.md", "x\n")])
+    assert alone.pages == 2
+}

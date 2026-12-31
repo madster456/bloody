@@ -8,6 +8,21 @@ pub struct Options {
     /// Whether the settings have `redirects`. Otherwise they go to `public/_redirects`, which some hosts
     /// read.
     pub redirects: bool = true
+    /// Whether the README of a folder of Markdown is the first page, where its docs have none.
+    pub readme: bool = false
+    /// Where the files of the project can be seen, for a site that is shown beside the project and not in its
+    /// place: links and pictures lead there, and nothing is copied.
+    pub online: Option<Online> = .None
+}
+
+/// The addresses that the files of a project have on a site such as GitHub, before their paths.
+pub struct Online {
+    /// Where a file is shown, such as `https://github.com/owner/name/blob/main`.
+    pub file: str
+    /// Where a folder is shown, such as `https://github.com/owner/name/tree/main`.
+    pub folder: str
+    /// Where a picture or a film is as it is, such as `https://raw.githubusercontent.com/owner/name/main`.
+    pub raw: str
 }
 
 /// A site as it is here.
@@ -90,7 +105,7 @@ pub fn site(given: Given, tool: Tool, root: str, options: Options) -> Made {
         .VitePress => read_vitepress(given, root)
         .MkDocs => read_mkdocs(given, root)
         .GitBook => read_gitbook(given, root)
-        .Other => read_folder(given, root)
+        .Other => read_folder(given, root, options.readme)
     }
     place_pages(mut p)
     let files: Vec<bloody.File> = []
@@ -101,6 +116,7 @@ pub fn site(given: Given, tool: Tool, root: str, options: Options) -> Made {
     }
     for one in p.made { files.push(bloody.File { path: "$content/${one.path}", text: one.text.clone() }) }
     let w = world_of(p, Given.new(given.files.clone(), given.others.clone()))
+    w.online = options.online.clone()
     note_moves(mut p, w)
 
     let made = Made { tool, title: "", files, copies: [], wants: [], pages: p.pages.len(), left: [], lost: [], dropped: [], notes: [], moved: 0 }

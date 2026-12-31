@@ -164,6 +164,7 @@ priv fn without_groups(path: str) -> str {
 /// Where the file `file` of the old site goes: its path in the public folder with a slash before it, or
 /// its path in the content folder. It is copied there.
 priv fn moved_file(w: World, mut st: Sheet, file: str) -> str {
+    if w.online is .Some(online) { return seen_online(online, file) }
     for one in w.statics {
         let under = if one.0.len() == 0 { file.clone() } else if file.starts_with("${one.0}/") { file[one.0.len() + 1..].clone() } else { continue }
         let url = if one.1 == "/" { "/$under" } else { "${one.1}/$under" }
@@ -177,6 +178,39 @@ priv fn moved_file(w: World, mut st: Sheet, file: str) -> str {
     }
     add_copy(mut st, file, to)
     to
+}
+
+/// Whether `to` says where something is wherever it stands.
+priv fn is_whole(to: str) -> bool { to.starts_with("/") || is_outside(to) }
+
+/// Where `file` can be seen: a picture, a film or a sound as it is, and any other as GitHub shows it.
+priv fn seen_online(online: Online, file: str) -> str {
+    let kind = bloody.content_type(bloody.html.lower(leaf_of(file)))
+    let shown = kind.starts_with("image/") || kind.starts_with("video/") || kind.starts_with("audio/") || kind.starts_with("font/")
+    "${if shown { online.raw.clone() } else { online.file.clone() }}/${as_address(file)}"
+}
+
+/// Whether `path` is a folder of the project.
+priv fn is_folder(given: Given, path: str) -> bool {
+    let start = "$path/"
+    for one in given.files { if one.path.starts_with(start) { return true } }
+    for one in given.others { if one.starts_with(start) { return true } }
+    false
+}
+
+/// `path` as it is written in an address.
+priv fn as_address(path: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(path.len() + 8)
+    for i in 0..path.len() {
+        let c = path.byte(i)
+        if c <= ' ' || c == '#' || c == '?' || c == '%' || c == '(' || c == ')' || c == '<' || c == '>' || c == '"' || c == '\\' {
+            out.push_byte('%')
+            out.push_hex(c.to_u64(), 2, std.enc.Case.Upper)
+        } else {
+            out.push_byte(c)
+        }
+    }
+    out.to_str() ?? ""
 }
 
 /// Notes that the page needs the file `from` at `to`.
@@ -250,7 +284,7 @@ priv fn link_to(w: World, mut st: Sheet, written: str, line: u64, html: bool) ->
         }
         Target.File { file, rest } => {
             let to = moved_file(w, mut st, file).replace(" ", "%20")
-            if to.starts_with("/") { return "$to$rest" }
+            if is_whole(to) { return "$to$rest" }
             if html { return "${w.base}/$to$rest" }
             // The files of a language are in its folder.
             return "${seen_from(folder_here(st), to)}$rest"
@@ -259,6 +293,12 @@ priv fn link_to(w: World, mut st: Sheet, written: str, line: u64, html: bool) ->
             let known = false
             for one in st.lost {
                 if one.0 == target { known = true }
+            }
+            if w.online is .Some(online) && !target.starts_with("/") {
+                // A folder of the project, or what GitHub says is not there.
+                let cut = std.num.min(bloody.html.find_or_end(target, "#", 0), bloody.html.find_or_end(target, "?", 0))
+                let path = joined(folder_of(if st.seen.len() > 0 { st.seen.clone() } else { st.file.clone() }), decoded(target[0..cut].clone()))
+                if !path.starts_with("..") { return "${if path.len() == 0 || is_folder(w.given, path) { online.folder.clone() } else { online.file.clone() }}/${as_address(path)}${target[cut..]}" }
             }
             if !known { st.lost.push((target.clone(), line)) }
             return whole_url(w, target)

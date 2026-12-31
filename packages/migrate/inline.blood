@@ -440,7 +440,7 @@ priv fn html_tag(w: World, mut st: Sheet, tag: Tag, line: u64) -> str {
                 continue
             }
             let to = moved_file(w, mut st, file)
-            value = if to.starts_with("/") { to } else { "${w.base}/$to" }
+            value = if is_whole(to) { to } else { "${w.base}/$to" }
         }
         if one_of(name, "href src poster srcset data-src") && !value.contains(",") && value.len() > 0 { value = link_to(w, mut st, value, line, true) }
         let quoted = std.bytes.Bytes.new()
@@ -484,7 +484,7 @@ priv fn written_url(w: World, mut st: Sheet, tag: Tag, names: str, line: u64, ht
         let file = file_of_value(w, st, one.value)
         if file.len() > 0 {
             let to = moved_file(w, mut st, file)
-            return if to.starts_with("/") { to } else if html { "${w.base}/$to" } else { seen_from(folder_of(st.to), to) }
+            return if is_whole(to) { to } else if html { "${w.base}/$to" } else { seen_from(folder_of(st.to), to) }
         }
         // `useBaseUrl('/docs/x')` of a page.
         let open = bloody.html.find_or_end(one.value, "('", 0)

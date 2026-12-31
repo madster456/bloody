@@ -209,7 +209,7 @@ priv fn component(w: World, mut st: Sheet, tag: Tag, inner: Part, source: str, l
         let file = one.1.clone()
         if file.ends_with(".svg") || file.ends_with(".png") {
             let to = moved_file(w, mut st, file)
-            return "![${attr_text(tag, "title alt aria-label")}](${if to.starts_with("/") { to } else { seen_from(folder_of(st.to), to) }})"
+            return "![${attr_text(tag, "title alt aria-label")}](${if is_whole(to) { to } else { seen_from(folder_of(st.to), to) }})"
         }
     }
     let shown = word_only(name)

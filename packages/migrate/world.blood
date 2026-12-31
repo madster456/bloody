@@ -84,6 +84,8 @@ priv struct World {
     math: bool
     /// Names that stand for a value on every page.
     vars: Vec<(str, str)>
+    /// Where files are that are not copied.
+    online: Option<Online> = .None
 }
 
 /// What is known about the page that is being moved.
