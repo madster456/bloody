@@ -184,8 +184,8 @@ priv fn summary_items(p: Plan, content: str, text: str) -> Vec<Item> {
         let close = closing(row, at)
         if byte_at(row, close) != '(' { continue }
         let end = closing(row, close)
-        let name = plain_text(row[at + 1..close - 1].clone())
-        let target = row[close + 1..end - 1].trim().clone()
+        let name = plain_text(within(row, at, close))
+        let target = within(row, close, end).trim().clone()
         target = target[0..bloody.html.find_or_end(target, " \"", 0)].clone().replace("<", "").replace(">", "")
         let item = Item { sort: .Folder, text: name }
         if is_outside(target) {

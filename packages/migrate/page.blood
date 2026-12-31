@@ -210,7 +210,7 @@ priv fn heading(w: World, mut st: Sheet, text: str, level: u64, line: u64) -> st
         if inner.starts_with("[#") { id = inner[2..inner.len() - 1].clone() } else if inner == "[!toc]" || inner == "[toc]" || inner == "[step]" { marks = " $inner$marks" } else { break }
         words = words[0..open].trim().clone()
     }
-    if words.ends_with("}") {
+    if words.ends_with("}") && words.contains("{") {
         let open = words.rfind("{") ?? 0
         let inner = words[open + 1..words.len() - 1].trim().clone()
         let comment = inner.starts_with("/*")
@@ -316,8 +316,9 @@ priv fn special(w: World, mut st: Sheet, mut f: Flow, part: Part, s: str, from: 
         return .Some(std.num.min(close + 1, s.len()))
     }
     if text.starts_with("<!--") {
-        let to = std.num.min(bloody.html.find_or_end(s, "-->", from) + 3, s.len())
-        let inner = s[from + 4..std.num.max(to, from + 7) - 3].trim().clone()
+        let shut = bloody.html.find_or_end(s, "-->", from + 2)
+        let to = std.num.min(shut + 3, s.len())
+        let inner = s[from + 4..std.num.max(shut, from + 4)].trim().clone()
         if inner.starts_with("@include:") || inner.starts_with("@include ") {
             push_block(mut f, lead, include_file(w, mut st, inner[9..].trim().clone(), no))
             return .Some(after_line(s, to))
@@ -329,7 +330,7 @@ priv fn special(w: World, mut st: Sheet, mut f: Flow, part: Part, s: str, from: 
     if b == '{' && st.mdx {
         let to = bracket_to(s, from)
         if byte_at(s, to - 1) != '}' || s[to..line_end(s, to)].trim().len() > 0 { return .None }
-        let inner = s[from + 1..to - 1].trim().clone()
+        let inner = within(s, from, to).trim().clone()
         if inner.starts_with("/*") {
             push_block(mut f, lead, "<!-- ${inner[2..bloody.html.find_or_end(inner, "*/", 2)].trim().clone().replace("--", "-")} -->")
             return .Some(after_line(s, to))
@@ -700,7 +701,7 @@ priv fn colons(w: World, mut st: Sheet, mut f: Flow, part: Part, s: str, from: u
     let more = ""
     if rest.starts_with("[") {
         let close = closing(rest, 0)
-        title = rest[1..std.num.max(close, 2) - 1].clone()
+        title = within(rest, 0, close)
         more = rest[close..].trim().clone()
         if !more.starts_with("{") && more.len() > 0 { title = rest.clone() }
     } else {
@@ -765,7 +766,7 @@ priv fn colons(w: World, mut st: Sheet, mut f: Flow, part: Part, s: str, from: u
     }
     let own: Vec<str> = []
     if more.contains("icon=") {
-        let icon = icon_for(attr_in(more[1..std.num.max(more.len(), 2) - 1].clone(), "icon"))
+        let icon = icon_for(attr_in(within(more, 0, more.len()), "icon"))
         if icon.len() > 0 { own.push("icon=$icon") }
     }
     if words == "no-title" {

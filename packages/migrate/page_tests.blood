@@ -709,3 +709,11 @@ test "names that start with a letter outside of ASCII do not break off" {
     assert page("a.md", "# A\n\n!!! élan\n    Text\n\n!!! … \n    Text\n", .MkDocs).text.contains("Text")
     assert page("a.md", "# A\n\n++ctrl+é++ and ++…++\n", .MkDocs).text.contains("é")
 }
+
+test "what does not close can end with any character" {
+    for text in ["[…", "![é", "[a](…", "[a](é", "<!-- é", "<!-->\n\nText", "<l{é", "<A b={é", "{é", "{/* é", "```js {é", "```js [é", "```js a={é", "import { é", ":::note[é", ":::note[a]{é", "![](é){é", "## }", "<<< a.ts{é", "<CodeBlock>{é</CodeBlock>"] {
+        for tool in [Tool.Docusaurus, Tool.MkDocs, Tool.VitePress, Tool.GitBook, Tool.Mintlify, Tool.Starlight] {
+            for file in ["a.md", "a.mdx"] { assert page(file, "# Name\n\n$text", tool).text.contains("Name") }
+        }
+    }
+}

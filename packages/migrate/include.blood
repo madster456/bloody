@@ -189,7 +189,7 @@ priv fn code_file_block(w: World, mut st: Sheet, named: str, line: u64) -> str {
     // In braces: lines to mark, then a language.
     if rest.starts_with("{") {
         let close = closing(rest, 0)
-        let inner = rest[1..std.num.max(close, 2) - 1].trim().clone()
+        let inner = within(rest, 0, close).trim().clone()
         let space = word_to(inner, 0)
         info = read_info(w.tool, "${if are_ranges(inner[0..space].clone()) { inner[space..].trim().clone() } else { inner.clone() }} ${rest[close..]}")
         if are_ranges(inner[0..space].clone()) { info.marked = ranges_in(inner[0..space].clone()) }

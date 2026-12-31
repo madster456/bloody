@@ -56,7 +56,7 @@ priv fn read_tag(s: str, at: u64) -> Option<Tag> {
         if b == '{' {
             // `{...rest}`.
             let end = bracket_to(s, i)
-            tag.attrs.push(Attr { name: "...", value: s[i + 1..std.num.max(end, i + 2) - 1].trim().clone(), code: true })
+            tag.attrs.push(Attr { name: "...", value: within(s, i, end).trim().clone(), code: true })
             i = end
             continue
         }
@@ -86,7 +86,7 @@ priv fn read_tag(s: str, at: u64) -> Option<Tag> {
             i = end + 1
         } else if quote == '{' {
             let end = bracket_to(s, value)
-            tag.attrs.push(Attr { name, value: s[value + 1..std.num.max(end, value + 2) - 1].trim().clone(), code: true })
+            tag.attrs.push(Attr { name, value: within(s, value, end).trim().clone(), code: true })
             i = end
         } else {
             let end = value

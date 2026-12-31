@@ -256,7 +256,7 @@ priv fn read_statement(mut m: Module, text: str, word: str, end: u64) -> u64 {
             let close = bracket_to(text, at)
             let value = after_equals(text, close)
             let file = required(text, value)
-            if file.len() > 0 { add_names(mut m, text[at + 1..close - 1], file, ":") }
+            if file.len() > 0 { add_names(mut m, within(text, at, close), file, ":") }
             return value
         }
         let to = name_to(text, at)

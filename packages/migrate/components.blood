@@ -809,7 +809,7 @@ priv fn frame(w: World, mut st: Sheet, tag: Tag, inner: Part, line: u64) -> str 
     let row = body.trim().clone()
     if row.starts_with("![") && !row.contains("\n") && !row.contains(" \"") {
         let close = closing(row, closing(row, 1))
-        if close == row.len() || row[close..].starts_with("{") { return "${row[0..close - 1]} \"${caption.replace("\"", "'")}\")${row[close..]}" }
+        if (close == row.len() && row.ends_with(")")) || row[close..].starts_with("{") { return "${row[0..close - 1]} \"${caption.replace("\"", "'")}\")${row[close..]}" }
     }
     "$row\n\n_${literal(caption)}_"
 }
@@ -830,7 +830,7 @@ priv fn code_block(w: World, mut st: Sheet, tag: Tag, inner: Part, line: u64) ->
     if code.len() == 0 { code = unbraced(given) }
     if given.starts_with("{") && code == given {
         // The name of something imported as text.
-        let name = given[1..given.len() - 1].trim().clone()
+        let name = within(given, 0, given.len()).trim().clone()
         code = ""
         for one in st.names {
             if one.0 != name || one.1.starts_with("npm:") { continue }

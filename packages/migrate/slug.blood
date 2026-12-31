@@ -26,7 +26,7 @@ priv fn plain_text(text: str) -> str {
                 i += 1
                 continue
             }
-            out.push_str(plain_text(text[i + 1..close - 1].clone()))
+            out.push_str(plain_text(within(text, i, close)))
             i = closing(text, close)
         } else if b == '<' {
             if read_tag(text, i) is .Some(tag) {
@@ -76,6 +76,15 @@ priv fn closing(s: str, from: u64) -> u64 {
         i += 1
     }
     s.len()
+}
+
+/// What is between the bracket at `open` and the one that closes it, behind which `end` is. When nothing closes it,
+/// `end` is the end of `s`, and the last character may be any.
+priv fn within(s: str, open: u64, end: u64) -> str {
+    let from = std.num.min(open + 1, s.len())
+    if end <= from { return "" }
+    let last = s.byte(end - 1)
+    s[from..if last == ']' || last == ')' || last == '}' { end - 1 } else { end }].clone()
 }
 
 /// Whether the character of several bytes at `at` is a letter, and not punctuation or a picture.

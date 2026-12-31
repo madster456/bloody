@@ -128,7 +128,7 @@ priv fn link_in_text(w: World, mut st: Sheet, mut out: std.bytes.Bytes, text: st
     let picture = text.byte(at) == '!'
     let open = if picture { at + 1 } else { at }
     let close = closing(text, open)
-    let words = text[open + 1..std.num.max(close, open + 2) - 1].clone()
+    let words = within(text, open, close)
     // `[x]: address` at the start of a line.
     if !picture && byte_at(text, close) == ':' && starts_line(text, at) && !words.starts_with("^") && close < text.len() {
         let end = line_end(text, close)
@@ -149,7 +149,7 @@ priv fn link_in_text(w: World, mut st: Sheet, mut out: std.bytes.Bytes, text: st
         out.push_byte(text.byte(at))
         return at + 1
     }
-    let inner = text[close + 1..end - 1].trim().clone()
+    let inner = within(text, close, end).trim().clone()
     let to = if inner.starts_with("<") { std.num.min(bloody.html.find_or_end(inner, ">", 0) + 1, inner.len()) } else { word_to(inner, 0) }
     let target = inner[0..to].clone()
     let title = inner[to..].trim().clone()
@@ -166,7 +166,7 @@ priv fn link_in_text(w: World, mut st: Sheet, mut out: std.bytes.Bytes, text: st
     if (w.tool == .MkDocs || w.tool == .VitePress || w.tool == .Docusaurus) && byte_at(text, next) == '{' && !bloody.html.starts_at(text, next, "{{") {
         let brace = closing(text, next)
         if picture {
-            let attrs = text[next + 1..brace - 1].trim().clone()
+            let attrs = within(text, next, brace).trim().clone()
             for name in ["width", "height"] {
                 let value = attr_in(attrs, name)
                 let number = if value.ends_with("px") { value[0..value.len() - 2].clone() } else { value.clone() }
@@ -236,7 +236,7 @@ priv fn braces_in_text(w: World, mut st: Sheet, mut out: std.bytes.Bytes, text: 
         out.push_str("\\{")
         return at + 1
     }
-    let code = text[at + 1..end - 1].trim().clone()
+    let code = within(text, at, end).trim().clone()
     if code.starts_with("/*") {
         let note = code[2..bloody.html.find_or_end(code, "*/", 2)].trim().clone()
         out.push_str("<!-- ${note.replace("--", "-")} -->")
