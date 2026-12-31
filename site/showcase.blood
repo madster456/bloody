@@ -19,19 +19,19 @@ pub struct Shown {
 /// The sites: those that are there, then those that are still moving, each in the order they were added.
 pub fn shown() -> Vec<Shown> {
     [Shown {
-        key: "ichor",
-        name: "Ichor",
-        about: "Tauri's application layer, ported to Blood: one native app for Mac, Windows, Linux, iPhone and Android.",
-        url: "http://ichor-framework.com/docs/",
-        source: "https://github.com/atticusofsparta/ichor-framework/tree/main/docs",
-        moving: "",
-    }, Shown {
         key: "ardia",
         name: "Ardia",
         about: "A free, open-source browser for Mac, Windows, Linux, iPhone and Android.",
         url: "https://ardia.dev/docs",
         source: "https://github.com/ardia-browser/ardia/tree/main/apps/docs",
-        moving: "https://github.com/ardia-browser/ardia/pull/19351",
+        moving: "",
+    }, Shown {
+        key: "ichor",
+        name: "Ichor",
+        about: "Tauri's application layer, ported to Blood: one native app for Mac, Windows, Linux, iPhone and Android.",
+        url: "https://ichor-framework.com/docs/",
+        source: "https://github.com/atticusofsparta/ichor-framework/tree/main/docs",
+        moving: "",
     }]
 }
 
@@ -68,13 +68,16 @@ pub fn showcase_page(site: bloody.Site, _src: bloody.Source) -> str {
     out.to_str() ?? ""
 }
 
+/// A site as an item of a list in Markdown.
+priv fn told(s: Shown) -> str {
+    let state = if s.moving.len() > 0 { "Still moving to Bloody: the address shows the old docs until [the pull request](${s.moving}) is merged." } else { "[Source](${s.source})." }
+    "- [${s.name}](${s.url}): ${s.about} $state\n"
+}
+
 /// What the page says, for agents and other programs.
 pub fn showcase_told(site: bloody.Site, _src: bloody.Source) -> str {
     let out = "Docs that are made with Bloody:\n\n"
-    for s in shown() {
-        let state = if s.moving.len() > 0 { " Still moving to Bloody: the address shows the old docs until [the pull request](${s.moving}) is merged." } else { " [Source](${s.source})." }
-        out.push("- [${s.name}](${s.url}): ${s.about}$state\n")
-    }
+    for s in shown() { out.push(told(s)) }
     "$out\nIs yours made with Bloody? [Open an issue](${site.github}/issues) with its address, and we'll add it.\n"
 }
 

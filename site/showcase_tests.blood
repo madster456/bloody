@@ -17,7 +17,7 @@ test "every site in the showcase has its pictures, for light and for dark" {
     for s in site.shown() {
         for theme in ["light", "dark"] { assert html.contains("src=\"/showcase/${s.key}-$theme.webp\"") }
         assert html.contains("<h2 id=\"${s.key}\"><a href=\"${s.url}\">${s.name}</a></h2>")
-        assert s.url.starts_with("http") && s.source.starts_with("https://")
+        assert s.url.starts_with("https://") && s.source.starts_with("https://")
     }
 }
 
@@ -39,9 +39,9 @@ test "a site that is still moving has a flag, and the pull request in the place 
     s.moving = "https://github.com/example/docs/pull/1"
     let html = drawn(s)
     assert html.contains(">Moving to Bloody</span>") && html.contains("href=\"https://github.com/example/docs/pull/1\">the pull request</a>")
-    assert !html.contains(s.source)
+    assert !html.contains(s.source) && told(s).contains("Still moving to Bloody")
     s.moving = ""
-    assert !drawn(s).contains("Moving to Bloody") && drawn(s).contains(s.source)
+    assert !told(s).contains("moving") && !drawn(s).contains("Moving to Bloody") && drawn(s).contains(s.source)
 }
 
 test "sites that are there come before those that are still moving" {
@@ -53,5 +53,5 @@ test "sites that are there come before those that are still moving" {
 
 test "agents are told what is in the showcase" {
     let said = site.showcase_told(site.site(), bloody.Source { base_url: "/docs", pages: [], tree: [] })
-    for s in site.shown() { assert said.contains("- [${s.name}](${s.url}): ") && said.contains("Still moving") }
+    for s in site.shown() { assert said.contains("- [${s.name}](${s.url}): ") }
 }
