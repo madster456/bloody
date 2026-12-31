@@ -18,6 +18,10 @@ const SETTINGS = /(?:^|\/)(?:bloody\.json|docusaurus\.config\.[cm]?[jt]s|mint\.j
 const FOLDERS = /^(?:docs?|documentation|content|book|guide|website|site|src\/content)\//i;
 const TOP = /^(?:readme|changelog|contributing|usage|install(?:ation)?|guide|faq|tutorial|architecture|security|roadmap|getting[-_ ]started|quick[-_ ]?start)[^/]*\.(?:md|markdown|adoc)$/i;
 
+/** A version of the docs that Docusaurus keeps beside the current one: the folder it is in, and its name. */
+const VERSION = /^(.*?)([^/]*versioned_(?:docs|sidebars))\/version-([^/]+?)(?:-sidebars\.json$|\/)/;
+const newer = (a, b) => a.localeCompare(b, 'en', { numeric: true }) > 0;
+
 const folderOf = (path) => path.slice(0, path.lastIndexOf('/') + 1);
 const deep = (path) => path.split('/').length;
 
@@ -26,7 +30,18 @@ const deep = (path) => path.split('/').length;
  * others, and `cut`: how many pages were too many or too large.
  */
 export function choose(files, limits = LIMITS) {
-  const mine = files.filter((one) => !OTHERS.test(one.path));
+  // Of versions, only the newest is read. An older one is in the repository's history: /github.com/owner/name@tag
+  const newest = new Map();
+  for (const { path } of files) {
+    const [, home, folder, version] = VERSION.exec(path) ?? [];
+    const key = home + folder?.replace(/(?:docs|sidebars)$/, '');
+    if (version && (!newest.has(key) || newer(version, newest.get(key)))) newest.set(key, version);
+  }
+  const isOld = (path) => {
+    const [, home, folder, version] = VERSION.exec(path) ?? [];
+    return version !== undefined && newest.get(home + folder.replace(/(?:docs|sidebars)$/, '')) !== version;
+  };
+  const mine = files.filter((one) => !OTHERS.test(one.path) && !isOld(one.path));
   const settings = mine.filter((one) => SETTINGS.test(one.path) && !SAMPLES.test(one.path)).sort((a, b) => deep(a.path) - deep(b.path) || (a.path < b.path ? -1 : 1));
   const own = settings.find((one) => /(?:^|\/)bloody\.json$/.test(one.path));
   // Everything that Bloody's own settings name is in their folder. Other tools reach out of theirs.
@@ -49,7 +64,7 @@ export function choose(files, limits = LIMITS) {
     const near = FOLDERS.test(path) || (/(?:^|\/)content\/docs\//.test(path) && !SAMPLES.test(path)) || homes.some((home) => home && path.startsWith(home));
     if (!near) return 0;
     if (/(?:^|\/)(?:meta\.json|_category_\.(?:json|ya?ml)|SUMMARY\.md|sidebars?\.[cm]?[jt]s|_meta\.[jt]sx?|_meta\.json)$/.test(path)) return 7;
-    if (page) return 5;
+    if (page) return /(?:^|\/)i18n\//.test(path) ? 4 : 5;
     return BESIDE.test(path) && !/(?:^|\/)(?:package-lock\.json|[^/]*\.min\.[a-z]+)$/.test(path) ? 1 : 0;
   };
   const ranked = [];

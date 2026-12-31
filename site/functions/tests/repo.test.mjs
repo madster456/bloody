@@ -61,6 +61,9 @@ test('the files that docs are made of are read, and the rest is known by name', 
   assert.deepEqual(plain.names, ['src/a.blood', 'docs/a.png', 'tests/fixtures/bloody.json']);
   const own = choose(files('README.md', 'docs/bloody.json', 'docs/content/meta.json', 'docs/content/a.md', 'docs/logo.svg', 'docs/public/a.svg', 'website/mkdocs.yml'));
   assert.deepEqual(own.read, ['docs/bloody.json', 'docs/content/meta.json', 'docs/logo.svg', 'docs/content/a.md']);
+  const versions = choose(files('docs/a.md', 'docusaurus.config.js', 'versions.json', 'versioned_docs/version-1.9/a.md', 'versioned_docs/version-1.10/a.md', 'versioned_sidebars/version-1.9-sidebars.json', 'versioned_sidebars/version-1.10-sidebars.json', 'api_versioned_docs/version-1.0/b.md'));
+  const all = [...versions.read, ...versions.names];
+  assert.ok(all.includes('versioned_docs/version-1.10/a.md') && all.includes('versioned_sidebars/version-1.10-sidebars.json') && all.includes('api_versioned_docs/version-1.0/b.md') && !all.some((path) => path.includes('1.9')));
   const many = choose(Array.from({ length: 50 }, (_, i) => ({ path: `docs/${i}.md`, size: 100 })), { files: 20, one: 200, all: 1000, names: 5 });
   assert.deepEqual([many.read.length, many.names.length, many.cut], [10, 5, 40]);
 });
