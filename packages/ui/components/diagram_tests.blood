@@ -125,6 +125,7 @@ test "mistakes in class and entity diagrams name the line" {
     assert wrong_with("classDiagram\n  class A {\n  +x") == "3: the class `A` is still open; close it with `}`"
     assert wrong_with("classDiagram\n  A <|-- ") == "2: `A <|--` needs the name of a class at character 7"
     assert wrong_with("erDiagram\n  A -- B").starts_with("2: `A -- B` is not a relation, such as `CUSTOMER ||--o{ ORDER : places`")
+    assert wrong_with("erDiagram\n  A||--oé").starts_with("2: `A||--oé` is not a relation")
     assert wrong_with("erDiagram\n  A {\n  string\n  }") == "3: `string` is not an attribute, which has a type and a name, such as `string email`"
     assert wrong_with("gantt\n  x").starts_with("unsupported gantt")
 }

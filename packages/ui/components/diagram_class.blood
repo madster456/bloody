@@ -470,7 +470,9 @@ priv fn read_entities(text: DiagramText) -> EntityDiagram fails { Misread } {
             if body.len() > 0 { d.boxes[from.0].rows.push(read_attribute(body, l.line)?) }
             continue
         }
-        let sign = t[at..std.num.min(at + 6, t.len())].clone()
+        let stop = at
+        while stop < t.len() && stop < at + 6 && t.byte(stop) < 0x80 { stop += 1 }
+        let sign = t[at..stop].clone()
         let dashed = sign.len() == 6 && sign.byte(2) == '.' && sign.byte(3) == '.'
         let solid = sign.len() == 6 && sign.byte(2) == '-' && sign.byte(3) == '-'
         if !dashed && !solid || read_count(sign[0..2]) is .None || read_count(sign[4..6]) is .None {
