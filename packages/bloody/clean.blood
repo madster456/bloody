@@ -44,7 +44,7 @@ priv enum Fate {
 
 priv fn fate_of(name: str) -> Fate {
     match name {
-        "a" | "abbr" | "article" | "aside" | "audio" | "b" | "bdi" | "bdo" | "big" | "blockquote" | "caption" | "center" | "cite" | "code" | "colgroup" | "data" | "dd" | "del" | "details" | "dfn" | "div" | "dl" | "dt" | "em" | "figcaption" | "figure" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "i" | "ins" | "kbd" | "li" | "mark" | "ol" | "p" | "picture" | "pre" | "q" | "rp" | "rt" | "ruby" | "s" | "samp" | "section" | "small" | "span" | "strike" | "strong" | "sub" | "summary" | "sup" | "table" | "tbody" | "td" | "tfoot" | "th" | "thead" | "time" | "tr" | "tt" | "u" | "ul" | "var" | "video" => .Kept
+        "a" | "abbr" | "article" | "aside" | "audio" | "b" | "bdi" | "bdo" | "big" | "blockquote" | "caption" | "center" | "cite" | "code" | "colgroup" | "data" | "dd" | "del" | "details" | "dfn" | "div" | "dl" | "dt" | "em" | "figcaption" | "figure" | "footer" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "header" | "hgroup" | "i" | "ins" | "kbd" | "li" | "mark" | "nav" | "ol" | "p" | "picture" | "pre" | "q" | "rp" | "rt" | "ruby" | "s" | "samp" | "section" | "small" | "span" | "strike" | "strong" | "sub" | "summary" | "sup" | "table" | "tbody" | "td" | "tfoot" | "th" | "thead" | "time" | "tr" | "tt" | "u" | "ul" | "var" | "video" => .Kept
         "br" | "col" | "hr" | "img" | "input" | "source" | "wbr" => .Alone
         "applet" | "canvas" | "iframe" | "math" | "noembed" | "noframes" | "noscript" | "object" | "plaintext" | "script" | "select" | "style" | "svg" | "template" | "textarea" | "title" | "xmp" => .Gone
         _ => .Opened
@@ -169,7 +169,7 @@ priv fn close_to(mut out: std.bytes.Bytes, mut open: Vec<str>, n: u64) {
 priv fn is_ended_by(open: str, name: str) -> bool {
     match open {
         "p" => match name {
-            "article" | "aside" | "blockquote" | "center" | "details" | "div" | "dl" | "figcaption" | "figure" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "hr" | "li" | "dt" | "dd" | "ol" | "p" | "pre" | "section" | "summary" | "table" | "td" | "th" | "tr" | "ul" => true
+            "article" | "aside" | "blockquote" | "center" | "details" | "div" | "dl" | "figcaption" | "figure" | "footer" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "header" | "hgroup" | "hr" | "li" | "dt" | "dd" | "nav" | "ol" | "p" | "pre" | "section" | "summary" | "table" | "td" | "th" | "tr" | "ul" => true
             _ => false
         }
         "li" => name == "li"

@@ -113,3 +113,8 @@ test "broken tags are text" {
     assert clean("<img src=x onerror=alert(1)") == "&lt;img src=x onerror=alert(1)"
     assert clean("") == ""
 }
+
+test "tags that only group stay, and end a paragraph" {
+    assert clean("<header class=\"x\"><nav onclick=\"y\"><a href=\"/a\">A</a></nav></header><footer>B</footer>") == "<header class=\"x\"><nav><a href=\"/a\">A</a></nav></header><footer>B</footer>"
+    assert clean("<p>a<nav>b</nav>") == "<p>a</p><nav>b</nav>"
+}
