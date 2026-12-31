@@ -1,0 +1,113 @@
+/// `/terms` and `/privacy`: the rules for using this site, and what happens to data. What they say about the site has
+/// to be so: whoever changes what it stores, sends or lets in changes them too, and the day.
+namespace site
+
+/// The day on which one of the two last changed, for the sitemap and for people.
+priv const LEGAL_ON: str = "2026-12-31"
+priv const LEGAL_DAY: str = "Last changed on December 31, 2026. [Earlier versions](https://github.com/madster456/bloody/commits/main/site/legal.blood) are in the repository."
+
+pub fn terms_page() -> Written {
+    Written {
+        url: "/terms",
+        title: "Terms",
+        description: "The rules for using bloodydocs.com and the tools on it, and who the docs of GitHub repositories shown here belong to. Bloody itself is under the MIT License.",
+        heading: "Terms",
+        lead: "These are the rules for using bloodydocs.com and the tools on it. If you use the site, you agree to them. Bloody itself, the software, has a license of its own.",
+        note: LEGAL_DAY.clone(),
+        updated: LEGAL_ON.clone(),
+        text: r#"## The software [#software]
+
+Bloody is free software under the [MIT License](https://github.com/madster456/bloody/blob/main/LICENSE). That license alone says what you may do with it, and nothing on this page takes away from it. The docs you write with Bloody are yours.
+
+## Using the site [#use]
+
+The site and its tools are free, and you need no account. Please don't:
+
+- try to overload them, or get around their limits
+- use them to attack or disturb the sites of others
+- use them for anything that the law forbids.
+
+We may block whoever does.
+
+## Docs of GitHub repositories [#repositories]
+
+Pages whose address begins with `bloodydocs.com/github.com` are made from public repositories when somebody opens them.
+
+- **What they say belongs to their authors,** under the license of each repository. We don't write it, check it or stand behind it, and the project itself does not run the page.
+- **Links and commands in them are theirs too.** Look at them before you follow or run them, as you would on GitHub.
+- **If a repository is yours** and you don't want it here, [tell us](https://github.com/madster456/bloody/issues/new?title=Please%20do%20not%20show%20my%20repository), and we take it out.
+- **If a page deceives people, spreads malware or uses your work without permission,** [report it](https://github.com/madster456/bloody/issues/new?title=Report%20a%20page) with its address. We look at each report and take out what should not be here.
+
+## What the tools and comparisons say [#results]
+
+A test shows what a program measured at one moment, and a comparison with another tool says on which day it was checked. Both can be wrong or out of date. If you find a mistake, [tell us](https://github.com/madster456/bloody/issues).
+
+## Names [#names]
+
+Names and logos of other projects and companies belong to them. That they are named here does not mean that they are behind Bloody. Bloody is a community project, and not part of [the Blood project](https://blood-lang.org).
+
+## No warranty [#warranty]
+
+The site and its tools are offered as they are, without a warranty of any kind. They can have mistakes, be out of reach, change or end. As far as the law allows, we are not liable for damage that comes from using them. Rights that the law gives you and that you cannot give up stay yours.
+
+## Who runs the site [#who]
+
+[madster456](https://github.com/madster456), who maintains Bloody. Questions about these terms go to [the issues on GitHub](https://github.com/madster456/bloody/issues). What happens to data is on the page about [privacy](/privacy).
+"#,
+    }
+}
+
+pub fn privacy_page() -> Written {
+    Written {
+        url: "/privacy",
+        title: "Privacy",
+        description: "What bloodydocs.com keeps and sends: no accounts, ads, analytics or cookies. What stays in your browser, what the host sees, and what each tool does.",
+        heading: "Privacy",
+        lead: "This site has no accounts, no ads, no analytics and no cookies. Here is what is left: what your browser keeps, what our host sees, and what the tools send.",
+        note: LEGAL_DAY.clone(),
+        updated: LEGAL_ON.clone(),
+        text: r#"## What stays in your browser [#browser]
+
+Your browser keeps some of what you choose, so that it is there next time. None of it is sent to us:
+
+- light or dark, whether the sidebar is open, and which tab you picked above a code block
+- the last five things you searched for, which the search offers to clear
+- until you close the tab, which folders of the sidebar are open and where you were in it.
+
+The search runs in your browser too, so we never learn what you look for. If you clear this site's data in the settings of your browser, all of this is gone.
+
+## What our host sees [#host]
+
+[Vercel](https://vercel.com) serves this site. As every web server does, it receives your network address (IP address), the address of the page you ask for, and what your browser says about itself. It needs them to answer you and to keep attacks away. It also counts how many tests come from one network address, so that nobody can overload the tools.
+
+Vercel keeps logs of this for a limited time. We can see them while it does, and use them only to find faults and stop abuse. More is in [Vercel's privacy notice](https://vercel.com/legal/privacy-notice).
+
+## The free tools [#tools]
+
+- **Tests of a site** send the address you type to a small program on our server, which loads that page and measures it. We keep no list of these addresses. [What happens to them in detail](/tools/docs-speed-test#privacy).
+- **The [migrator](/tools/migrate) and the [stress test](/docs/stress-test)** run in your browser. Your files and texts stay on your computer.
+- **The server for coding agents** (MCP) receives what an agent searches for, answers, and keeps nothing.
+
+## Docs of GitHub repositories [#repositories]
+
+When you open a page under `bloodydocs.com/github.com`, our server gets the repository from GitHub, and does not tell GitHub who asked. The name of the repository is part of the page's address, so our host sees it as it sees every address. When docs cannot be made, our program notes the repository and the fault, and nothing about you.
+
+Pictures and videos on these pages come from where the project has put them. Often that is GitHub, but it can be any site. Your browser loads them, so that site receives your network address, and that you came from bloodydocs.com.
+
+## GitHub, and the program [#program]
+
+You get the program `bloody` from GitHub. It has no usage statistics and sends us nothing. It can send [traces](/docs/opentelemetry) to a place that you name, and only if you turn that on.
+
+Issues you open on GitHub are public. On the docs' page about [the GitHub component](/docs/ui/components/github), your browser asks GitHub for the numbers of a repository. For both, [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) applies.
+
+## Questions, and what you can ask for [#questions]
+
+The site is run by [madster456](https://github.com/madster456), who maintains Bloody. You can ask what we have about you, and to have it corrected or deleted: [open an issue on GitHub](https://github.com/madster456/bloody/issues). Issues are public, so leave out what others should not read. The rules for using the site are its [terms](/terms).
+"#,
+    }
+}
+
+pub fn draw_terms(site: bloody.Site, src: bloody.Source) -> str { written_html(site, src, terms_page()) }
+pub fn tell_terms(site: bloody.Site, _src: bloody.Source) -> str { written_told(site, terms_page()) }
+pub fn draw_privacy(site: bloody.Site, src: bloody.Source) -> str { written_html(site, src, privacy_page()) }
+pub fn tell_privacy(site: bloody.Site, _src: bloody.Source) -> str { written_told(site, privacy_page()) }

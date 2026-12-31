@@ -106,5 +106,7 @@ pub fn written_routes() -> Vec<bloody.Route> {
         written_route(static_site_page(), site.draw_static_site, site.tell_static_site),
         written_route(blood_docs_page(), site.draw_blood_docs, site.tell_blood_docs),
         written_route(generators_page(), site.draw_generators, site.tell_generators),
+        written_route(terms_page(), site.draw_terms, site.tell_terms),
+        written_route(privacy_page(), site.draw_privacy, site.tell_privacy),
     ]
 }
