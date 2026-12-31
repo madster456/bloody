@@ -204,12 +204,15 @@ priv fn render_adoc(move src: str, opts: Options) -> Rendered {
         a.st.out.push_str(html)
     }
     let html = std.mem.replace(mut a.st.out, std.bytes.Bytes.new()).into_str() ?? ""
-    html = name_tasks(adoc_with_links(mut a, opts, html), opts.labels)
+    html = adoc_with_links(mut a, opts, html)
+    if opts.untrusted { html = bloody.html.clean(html) }
+    html = name_tasks(html, opts.labels)
     for i in 0..a.st.uses.len() {
         if a.st.uses[i].props.title.contains("\u{E005}") {
             let title = std.mem.take(mut a.st.uses[i].props.title)
             a.st.uses[i].props.title = adoc_with_links(mut a, opts, title)
         }
+        if opts.untrusted { a.st.uses[i].props.title = bloody.html.clean(a.st.uses[i].props.title) }
     }
     let page = write(html, mut a.st, opts)
     if page.html.contains("\u{E007}") { page.html = adoc_with_callouts(page.html) }

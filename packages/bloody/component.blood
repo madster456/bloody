@@ -46,6 +46,9 @@ pub struct Props {
     pub headings: Vec<bloody.markdown.Heading> = []
     /// The words of the interface in the page's language, for what the component says itself.
     pub labels: Labels = Labels {}
+    /// Whether the page is by people the site does not know: see `Site.untrusted`. HTML that the component
+    /// makes of its source is then to go through `bloody.html.clean`.
+    pub untrusted: bool = false
 }
 
 /// A component: a name pages call it by, and the function that renders it.

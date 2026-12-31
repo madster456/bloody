@@ -207,7 +207,7 @@ priv fn new_pre(size: u64, opts: Options) -> Pre {
         at: 0,
         next_block: 0,
         next_inline: 0,
-        given: bloody.Props { labels: opts.labels.clone() },
+        given: bloody.Props { labels: opts.labels.clone(), untrusted: opts.untrusted },
     }
 }
 
@@ -908,6 +908,7 @@ priv fn title_of(mut st: Pre, opts: Options, label: str) -> str {
     let end = html.rfind("</p>") ?? 0
     // `<p>`, the mark of three bytes and the space.
     if end < 7 { return bloody.html.escape(label) }
+    if opts.untrusted { return bloody.html.clean(html[7..end]) }
     html[7..end].clone()
 }
 

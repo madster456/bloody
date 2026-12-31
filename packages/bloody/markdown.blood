@@ -93,6 +93,12 @@ pub struct Options {
     pub math: bool = false
     /// The words that components say themselves, in the page's language.
     pub labels: bloody.Labels = bloody.Labels {}
+    /// Whether the text is by people you do not know: the HTML in it is cleaned with
+    /// `bloody.html.clean`, and an address that runs a script leads nowhere.
+    pub untrusted: bool = false
+    /// Where the site is at home that these pages were written for, and the `Site.root` of this copy of it.
+    pub home: Option<bloody.Home> = .None
+    pub root: str = ""
 }
 
 /// Plain Markdown to HTML, with no components: for a component that renders text of its own.
@@ -104,6 +110,10 @@ pub fn to_html(src: str) -> str {
 
 /// Renders `src`, which is AsciiDoc when `opts.file` says so, and else Markdown.
 pub fn render(src: str, opts: Options) -> Rendered {
+    if opts.untrusted && src.contains(BLOCK_MARK) {
+        // Only the renderer writes these.
+        return render(src.replace(BLOCK_MARK, "<!-- bd:"), opts)
+    }
     if is_asciidoc(opts.file) { return render_adoc(src.clone(), opts) }
     let st = read(src, opts)
     let md_opts = md.Options.plain()
@@ -113,6 +123,7 @@ pub fn render(src: str, opts: Options) -> Rendered {
     let text = std.mem.replace(mut st.out, std.bytes.Bytes.new()).into_str() ?? ""
     let html = md.to_html_with(text, md_opts)
     text = ""
+    if opts.untrusted { html = bloody.html.clean(html) }
     if has_address(src) { html = link_addresses(html) }
     html = name_headings(name_tasks(html, opts.labels), st.named, mut st.ids)
     write(html, mut st, opts)
@@ -180,6 +191,7 @@ pub fn resolve_link(href: str, file: str, base_url: str) -> str {
 /// The address a link written as `href` leads to: `resolve_link`, with `Options.pages`, and with other
 /// files found from where the page's file is.
 priv fn link_target(href: str, opts: Options) -> str {
+    if opts.home is .Some(home) && href.starts_with("/") { return home.address(href, opts.root) }
     if is_near(href) && page_ending(href[0..bloody.html.find_or_end(href, "#", 0)]) == 0 { return resolve_file(href, opts.file, opts.base_url) }
     let url = resolve_link(href, opts.file, opts.base_url)
     if opts.pages.len() == 0 || !url.starts_with("/") { return url }

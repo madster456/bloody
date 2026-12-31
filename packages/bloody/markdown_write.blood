@@ -1095,6 +1095,8 @@ priv fn write_link(mut w: Page, html: str, lt: u64, gt: u64, opts: Options) {
     if attr_at(html, lt, gt, "href") is .Some(span) {
         let href = bloody.html.unescape(html[span.start..span.end])
         let url = link_target(href, opts)
+        // A component writes the address that it was given.
+        if opts.untrusted { url = bloody.html.harmless(url) }
         w.in_link = true
         copy_to(mut w, html, span.start)
         bloody.html.push_escaped(mut w.out, url)
@@ -1143,6 +1145,7 @@ priv fn push_image(mut w: Page, html: str, lt: u64, image: Image, captioned: boo
     if attr_at(html, lt, gt, "src") is .Some(src) {
         copy_to(mut w, html, src.start)
         let url = resolve_file(bloody.html.unescape(html[src.start..src.end]), opts.file, opts.base_url)
+        if opts.home is .Some(home) { url = home.address(url, opts.root) }
         bloody.html.push_escaped(mut w.out, url)
         w.copied = src.end
         if !bloody.html.starts_at(html, src.end, "\" alt=\"") {
