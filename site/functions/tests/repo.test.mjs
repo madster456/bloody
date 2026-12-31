@@ -7,6 +7,7 @@ import { choose } from '../api/_repo/choose.mjs';
 import { Docs } from '../api/_repo/engine.mjs';
 import { GitHub } from '../api/_repo/github.mjs';
 import { makeHandler } from '../api/_repo/handler.mjs';
+import { isLeftOut } from '../api/_repo/left-out.mjs';
 
 const COMMIT = 'a'.repeat(40);
 const built = existsSync(new URL('../api/_repo/engine.wasm', import.meta.url));
@@ -218,4 +219,17 @@ test('an answer that never ends is given up', async () => {
   const { files, names } = await github.read('o', 'n', COMMIT);
   assert.deepEqual([files.map(([path]) => path), names], [['README.md'], ['docs/a.md']]);
   await assert.rejects(github.about('o', 'n', ''), (error) => error.code === 'slow');
+});
+
+test('a repository whose owner does not want it here is not shown, by an old name either', async () => {
+  const list = ['away', 'o/secret'];
+  assert.ok(isLeftOut('Away', 'anything', list) && isLeftOut('O', 'Secret', list));
+  assert.ok(!isLeftOut('o', 'other', list) && !isLeftOut('o', 'away', list) && !isLeftOut('o', 'secret'));
+  const { github, asked } = hub({ 'o/secret': { files: { 'README.md': '# Secret\n' } }, 'o/before': { files: { 'README.md': '# Secret\n' }, full: 'o/secret' } });
+  const handle = makeHandler({ github, log: () => {}, leftOut: (owner, name) => isLeftOut(owner, name, list) });
+  const answer = await handle(new Request('http://localhost/github.com/o/secret'));
+  assert.equal(answer.status, 404);
+  assert.match(await answer.text(), /o\/secret is not shown here/);
+  assert.equal(asked.length, 0, 'GitHub is not asked for it');
+  assert.equal((await handle(new Request('http://localhost/github.com/o/before'))).status, 404);
 });
