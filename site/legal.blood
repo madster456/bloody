@@ -9,7 +9,7 @@ priv const LEGAL_DAY: str = "Last changed on December 31, 2026. [Earlier version
 pub fn terms_page() -> Written {
     Written {
         url: "/terms",
-        title: "Terms",
+        title: "Terms of use for bloodydocs.com",
         description: "The rules for using bloodydocs.com and the tools on it, and who the docs of GitHub repositories shown here belong to. Bloody itself is under the MIT License.",
         heading: "Terms",
         lead: "These are the rules for using bloodydocs.com and the tools on it. If you use the site, you agree to them. Bloody itself, the software, has a license of its own.",
@@ -60,7 +60,7 @@ The site and its tools are offered as they are, without a warranty of any kind. 
 pub fn privacy_page() -> Written {
     Written {
         url: "/privacy",
-        title: "Privacy",
+        title: "Privacy on bloodydocs.com",
         description: "What bloodydocs.com keeps and sends: no accounts, ads, analytics or cookies. What stays in your browser, what the host sees, and what each tool does.",
         heading: "Privacy",
         lead: "This site has no accounts, no ads, no analytics and no cookies. Here is what is left: what your browser keeps, what our host sees, and what the tools send.",
@@ -92,7 +92,9 @@ Vercel keeps logs of this for a limited time. We can see them while it does, and
 
 When you open a page under `bloodydocs.com/github.com`, our server gets the repository from GitHub, and does not tell GitHub who asked. The name of the repository is part of the page's address, so our host sees it as it sees every address. When docs cannot be made, our program notes the repository and the fault, and nothing about you.
 
-Pictures and videos on these pages come from where the project has put them. Often that is GitHub, but it can be any site. Your browser loads them, so that site receives your network address, and that you came from bloodydocs.com.
+The [search for a repository](/repos) runs in your browser. What you type is not sent to us or to anyone else until you open a repository.
+
+Pictures and videos on the docs themselves come from where the project has put them. Often that is GitHub, but it can be any site. Your browser loads them, so that site receives your network address, and that you came from bloodydocs.com.
 
 ## GitHub, and the program [#program]
 
