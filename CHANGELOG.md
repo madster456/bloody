@@ -7,8 +7,8 @@ its release until you move it to another one.
 
 ### Added
 
-- [Docs for any repository](https://bloodydocs.com/repos): put `bloodydocs.com/` before the address of a public repository on GitHub and
-  read its docs as a site, such as `bloodydocs.com/github.com/orhun/batatui`. A repository with docs for Bloody keeps its colors, its logo
+- [Docs for any repository](https://bloodydocs.com/repos): search the repositories about Blood, or put `bloodydocs.com/` before the address
+  of any public one on GitHub, and read its docs as a site, such as `bloodydocs.com/github.com/orhun/batatui`. A repository with docs for Bloody keeps its colors, its logo
   and its menu, those of nine other tools keep their sidebar, and any other is shown with its README and its folder of docs.
   [Docs for your repository](https://bloodydocs.com/docs/your-repository) tells owners how to give theirs a look of its own.
 - For programs that show pages by people they do not know: `Site.guarded` in Blood renders a site without what could act in it, such as
