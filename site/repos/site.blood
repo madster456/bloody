@@ -31,6 +31,9 @@ priv struct Docs {
     seen: Map<str, str> = Map.new()
 }
 
+/// Where all these sites are.
+priv const ORIGIN: str = "https://bloodydocs.com"
+
 /// How often a file that a site does not load with is taken away before all of it is given up.
 priv const TRIES: u64 = 40
 
@@ -49,6 +52,12 @@ priv fn Repo.online(repo: Repo) -> bloody.migrate.Online {
 priv fn make(repo: Repo, files: Vec<bloody.File>, others: Vec<str>) -> Docs {
     if own_settings(files) is .Some(at) {
         let own = make_own(repo, files, others, folder_of(files[at].path))
+        if own.pages > 0 { return own }
+    } else if own_content(files) is .Some(folder) {
+        // A site for Bloody that is written in Blood: its pages are there, and what they look like is code.
+        let all = files.clone()
+        all.push(bloody.File { path: "${if folder.len() > 0 { "$folder/" } else { "" }}${bloody.settings.FILE}", text: "{}" })
+        let own = make_own(repo, all, others, folder)
         if own.pages > 0 { return own }
     }
     let given = bloody.migrate.Given.new(files.clone(), others.clone())
@@ -93,6 +102,20 @@ priv fn own_settings(files: Vec<bloody.File>) -> Option<u64> {
     found
 }
 
+/// The folder that has pages for Bloody in `content/docs`, by the `meta.json` or the first page in it.
+priv fn own_content(files: Vec<bloody.File>) -> Option<str> {
+    let found: Option<str> = .None
+    for one in files {
+        for end in ["content/docs/meta.json", "content/docs/index.md"] {
+            if one.path != end && !one.path.ends_with("/$end") { continue }
+            let folder = if one.path == end { "" } else { one.path[0..one.path.len() - end.len() - 1].clone() }
+            if found is .Some(before) { if before.len() <= folder.len() { continue } }
+            found = .Some(folder)
+        }
+    }
+    found
+}
+
 /// The docs that the repository has for Bloody, whose settings are in `folder`.
 priv fn make_own(repo: Repo, files: Vec<bloody.File>, others: Vec<str>, folder: str) -> Docs {
     let start = if folder.len() > 0 { "$folder/" } else { "" }
@@ -132,7 +155,7 @@ priv fn described(docs: Docs) -> bloody.Site {
     let site = bloody.settings.make_guarded(docs.files, dressed).site
     if docs.from == "bloody" { site.home = .Some(bloody.Home { origin: site.origin.clone(), root: site.root.clone() }) }
     site.root = repo.root.clone()
-    site.origin = ""
+    site.origin = ORIGIN.clone()
     site.crawlers.index = false
     site.github = repo.url()
     if site.title.len() == 0 || site.title == "Docs" { site.title = repo.name.clone() }

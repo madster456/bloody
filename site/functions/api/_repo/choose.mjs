@@ -12,7 +12,7 @@ const PAGE = /\.(?:md|mdx|mdoc|markdown|adoc)$/i;
 const BESIDE = /\.(?:json|jsonc|ya?ml|toml|svg|css|html|jsx?|tsx?|mjs|cjs|mts)$/i;
 /** Folders that hold the work of others, what a build leaves, or samples. */
 const OTHERS = /(?:^|\/)(?:node_modules|bower_components|vendor|third[_-]party|\.git|\.blood|\.bloody|\.next|\.venv|venv|__pycache__|target|dist|out|coverage)\//i;
-const SAMPLES = /(?:^|\/)(?:tests?|testdata|__tests__|fixtures|examples?|samples?|templates?|benchmarks?|e2e)\//i;
+const SAMPLES = /(?:^|\/)(?:[^/]*[-_.])?(?:tests?|testdata|__tests__|fixtures|examples?|samples?|templates?|benchmarks?|e2e)\//i;
 /** The settings of the tools that `bloody migrate` knows. */
 const SETTINGS = /(?:^|\/)(?:bloody\.json|docusaurus\.config\.[cm]?[jt]s|mint\.json|docs\.json|mkdocs\.ya?ml|book\.toml|\.gitbook\.ya?ml|source\.config\.ts|astro\.config\.[cm]?[jt]s|next\.config\.[cm]?[jt]s|\.vitepress\/config(?:\/index)?\.[cm]?[jt]s)$/i;
 const FOLDERS = /^(?:docs?|documentation|content|book|guide|website|site|src\/content)\//i;
@@ -46,7 +46,7 @@ export function choose(files, limits = LIMITS) {
     }
     if (settings.some((one) => one.path === path)) return 9;
     if (!path.includes('/')) return /^(?:package\.json|summary\.md)$/i.test(path) ? 8 : /^readme\.(?:md|markdown)$/i.test(path) ? 8 : TOP.test(path) || PAGE.test(path) ? 3 : 0;
-    const near = FOLDERS.test(path) || homes.some((home) => home && path.startsWith(home));
+    const near = FOLDERS.test(path) || (/(?:^|\/)content\/docs\//.test(path) && !SAMPLES.test(path)) || homes.some((home) => home && path.startsWith(home));
     if (!near) return 0;
     if (/(?:^|\/)(?:meta\.json|_category_\.(?:json|ya?ml)|SUMMARY\.md|sidebars?\.[cm]?[jt]s|_meta\.[jt]sx?|_meta\.json)$/.test(path)) return 7;
     if (page) return 5;
