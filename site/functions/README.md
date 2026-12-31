@@ -81,6 +81,9 @@ An answer is kept for five minutes, so the same test twice asks a site once.
 
 `/github.com/owner/name` answers with the docs of that repository on GitHub, made when somebody asks for them.
 
+An owner who does not want a repository here gets it taken out: add it to the list in `api/_repo/left-out.mjs`, run
+`node scripts/repositories.mjs`, so that the search does not offer it either, and publish the site.
+
 ```
 api/repo.mjs          the function. `site/hosting/vercel.json` sends the addresses under /github.com to it
 api/_repo/
