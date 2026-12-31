@@ -264,7 +264,7 @@ priv fn read_flow_list(lines: Vec<str>, i: u64, value: str) -> (Setting, u64) fa
     let at: u64 = 1
     while at <= end {
         let c = text.byte(at)
-        if c == '"' || c == '\'' {
+        if (c == '"' || c == '\'') && text[start..at].trim().len() == 0 {
             at = at + quote_end(text[at..]) + 1
             continue
         }
@@ -278,13 +278,16 @@ priv fn read_flow_list(lines: Vec<str>, i: u64, value: str) -> (Setting, u64) fa
     (Setting.List(items), next)
 }
 
-/// Where the `]` that closes the list at the start of `text` is, or its length.
+/// Where the `]` that closes the list at the start of `text` is, or its length. A quote opens at the start of
+/// an item only: `[the team's work, b]` has two items.
 priv fn flow_end(text: str) -> u64 {
     let at: u64 = 1
+    let start: u64 = 1
     while at < text.len() {
         let c = text.byte(at)
         if c == ']' { return at }
-        if c == '"' || c == '\'' {
+        if c == ',' { start = at + 1 }
+        if (c == '"' || c == '\'') && text[start..at].trim().len() == 0 {
             let end = at + quote_end(text[at..])
             if end >= text.len() { return text.len() }
             at = end

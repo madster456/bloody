@@ -136,6 +136,11 @@ test "a malformed setting names its line" {
     assert split_frontmatter("---\nllms: false\n---\n")?.frontmatter.llms == .LeftOut
 }
 
+test "a quote in the middle of an item of a list is a sign like others" {
+    let words = split_frontmatter("---\nkeywords: [show the team's changes, \"a, b\", 'it''s', 5\" disks, don't]\n---\n")?.frontmatter.keywords
+    assert words.len() == 5 && words[0] == "show the team's changes" && words[1] == "a, b" && words[2] == "it's" && words[3] == "5\" disks" && words[4] == "don't"
+}
+
 test "settings that never end are an error, and a line across the page is not" {
     let line: u64 = 0
     let _ = try { split_frontmatter("---\ntitle: A\ntags:\n  - b\n\nText\n")? } catch {
