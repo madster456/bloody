@@ -44,3 +44,11 @@ test "the README is the first page where the docs have none" {
     let alone = beside([("README.md", "# Name\n"), ("CHANGELOG.md", "# Changes\n"), ("LICENSE.md", "x\n")])
     assert alone.pages == 2
 }
+
+test "a component of the project's own is a word to the reader" {
+    let made = beside([("docusaurus.config.js", "module.exports = { title: 'D' }"), ("docs/intro.mdx", "# Intro\n\n<PriceTable plan=\"pro\" />\n\n<Wrap>\n\nInside **bold**\n\n</Wrap>\n")])
+    let page = ""
+    for one in made.files { if one.path.ends_with("intro.md") { page = one.text.clone() } }
+    holds(page, ["*Not shown here: `PriceTable`, a component of the project's own.*", "Inside **bold**"])?
+    assert !page.contains(":::warning") && !page.contains("plan=")
+}

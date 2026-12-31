@@ -898,6 +898,10 @@ priv fn unknown(w: World, mut st: Sheet, tag: Tag, inner: Part, source: str, lin
         let open = source[0..end].clone()
         return "$mark<!-- Not moved: ${bloody.html.squash(open).replace("--", "- -")} stood around what follows. -->\n\n${body.trim_end()}\n\n<!-- The end of $name. -->"
     }
+    if w.online is .Some(_) {
+        // Who reads the docs of others can do nothing about it.
+        return if name.starts_with("{") { "${mark}*Not shown here: code of the project's own.*" } else { "${mark}*Not shown here: `${name.replace("`", "")}`, a component of the project's own.*" }
+    }
     let marks = "```"
     while source.contains(marks) { marks.push("`") }
     let head = if name.starts_with("{") { "code" } else { "`<$name>`" }
