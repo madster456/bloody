@@ -25,6 +25,7 @@ pub fn site() -> bloody.Site {
         theme: bloody.ui.with(bloody.ui.Options {
             sans: bloody.ui.Face.geist("/fonts/Geist.woff2"),
             mono: bloody.ui.Face.geist_mono("/fonts/GeistMono.woff2"),
+            footer: .Some(site.foot),
         }),
         description: ABOUT.clone(),
         origin: ORIGIN.clone(),
@@ -49,10 +50,9 @@ pub fn site() -> bloody.Site {
                 bloody.Link { text: "Templates", url: "/templates", description: "Start from a site like yours" },
                 bloody.Link { text: "Free tools", url: "/tools", description: "Test your docs, or move them here" },
                 bloody.Link { text: "Any repository", url: "/repos", description: "Read its docs here" },
-                // The footer lists what is here too.
+                // The footer, in `foot.blood`, lists what is here too.
             ] },
         ],
-        footer: "Built with Bloody.",
         // Who comes here for an agent wants to write docs, and that skill says how to read these too.
         skills: "../skills",
         docs_skill: false,

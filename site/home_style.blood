@@ -218,9 +218,6 @@ pub const HOME_STYLE: str = r#".bd-h { padding-bottom: 8px; font-family: var(--b
 .bd-h-run > * { height: 100%; margin: 0; }
 .bd-h-note { max-width: 46em; margin: clamp(40px, 5vw, 72px) 0 24px; padding: 0 14px; font-size: 15px; line-height: 1.6; color: var(--bd-muted); text-wrap: pretty; }
 
-/* On this page the site's footer lines up with the tiles above it */
-.bd-route + .bd-footer .bd-footer-in { max-width: 1776px; padding-inline: 22px; }
-
 @media (max-width: 1110px) {
   .bd-h-sky { padding-bottom: 204px; }
   .bd-h-art-horizon { bottom: calc(-59 * var(--cell)); }

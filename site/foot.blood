@@ -1,0 +1,99 @@
+/// The foot of every page outside the docs: what there is, in four lists, and the name in cells, whose last
+/// letter hangs down past the line with the license, the terms and the privacy page. It is a night tile in both
+/// themes, as the pictures of the homepage are.
+namespace site
+
+/// A list of the foot: its heading, and names with addresses.
+priv fn foot_lists() -> Vec<(str, Vec<(str, str)>)> {
+    [
+        ("Docs", [
+            ("Quick start", "/docs/quick-start"),
+            ("Components", "/docs/ui/components"),
+            ("Bring your own UI", "/docs/headless"),
+            ("API reference", "/docs/api"),
+            ("Changelog", "/docs/changelog"),
+        ]),
+        ("Tools", [
+            ("Docs for any repository", "/repos"),
+            ("Move your docs here", "/tools/migrate"),
+            ("Speed test", "/tools/docs-speed-test"),
+            ("SEO checker", "/tools/docs-seo-checker"),
+            ("llms.txt checker", "/tools/llms-txt-checker"),
+        ]),
+        ("Resources", [
+            ("Showcase", "/showcase"),
+            ("Templates", "/templates"),
+            ("Alternatives", "/alternatives"),
+            ("Docs generators", "/open-source-documentation-generators"),
+        ]),
+        ("Project", [
+            ("GitHub", "https://github.com/madster456/bloody"),
+            ("Report a problem", "https://github.com/madster456/bloody/issues"),
+            ("Releases", "https://github.com/madster456/bloody/releases"),
+            ("Blood, the language", "https://blood-lang.org"),
+        ]),
+    ]
+}
+
+priv fn push_foot_link(mut out: std.bytes.Bytes, root: str, name: str, url: str) {
+    let start = if url.starts_with("/") { root.clone() } else { "" }
+    out.push_str("<a href=\"$start$url\">$name</a>")
+}
+
+/// For `bloody.ui.Options.footer`.
+pub fn foot(site: bloody.Site, _src: bloody.Source, _at: bloody.Spot) -> str {
+    let root = bloody.html.escape(site.root)
+    let home = if root.len() > 0 { root.clone() } else { "/" }
+    let out = std.bytes.Bytes.with_capacity(16384)
+    out.push_str("<footer class=\"bd-footer bd-f\"><style>$FOOT_STYLE</style>\n<div class=\"bd-f-in\">\n<div class=\"bd-f-top\">\n<div class=\"bd-f-lead\"><a class=\"bd-brand\" href=\"$home\">${site.logo}<span>${bloody.html.escape(site.title)}</span></a><p>The docs framework built on Blood. Free and open source, made by its community.</p></div>\n<nav aria-label=\"Footer\">\n")
+    for (title, links) in foot_lists() {
+        out.push_str("<div><h2>$title</h2><ul>")
+        for (name, url) in links {
+            out.push_str("<li>")
+            push_foot_link(mut out, root, name, url)
+            out.push_str("</li>")
+        }
+        out.push_str("</ul></div>\n")
+    }
+    out.push_str("</nav>\n</div>\n<picture class=\"bd-f-name\"><source media=\"(max-width: 715px)\" srcset=\"$root/art/name-small.png\" width=\"118\" height=\"38\"><img src=\"$root/art/name.png\" width=\"336\" height=\"106\" alt=\"\" loading=\"lazy\"></picture>\n<p class=\"bd-f-law\">")
+    push_foot_link(mut out, root, "MIT License", "https://github.com/madster456/bloody/blob/main/LICENSE")
+    push_foot_link(mut out, root, "Terms", "/terms")
+    push_foot_link(mut out, root, "Privacy", "/privacy")
+    out.push_str("</p>\n</div></footer>\n")
+    out.to_str() ?? ""
+}
+
+priv const FOOT_STYLE: str = r#"
+.bd-f { overflow: hidden; margin: 8px; border-radius: var(--bd-radius-window); background: #080808; color: var(--bd-muted); color-scheme: dark; font-family: var(--bd-font-sans); font-size: 15px; line-height: 1.5; }
+:root[data-theme="dark"] .bd-f { margin: 0; border-radius: 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bd-f { margin: 0; border-radius: 0; } }
+.bd-f-in { position: relative; max-width: 1776px; margin: 0 auto; padding: clamp(56px, 6vw, 96px) 22px 0; }
+.bd-f-top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 48px 32px; }
+.bd-f .bd-brand { font-size: 17px; color: var(--bd-ink); }
+.bd-f .bd-f-lead p { max-width: 21em; margin: 16px 0 0; text-wrap: pretty; }
+.bd-f nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 24px; }
+.bd-f h2 { margin: 0 0 14px; font-weight: 500; font-size: 15px; line-height: 1.5; color: var(--bd-ink); }
+.bd-f nav ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.bd-f :is(nav, .bd-f-law) a { color: var(--bd-muted); text-decoration: none; }
+.bd-f :is(nav, .bd-f-law) a:hover { color: var(--bd-ink); text-decoration: underline; text-decoration-color: var(--bd-faint); text-underline-offset: 3px; }
+.bd-f :focus-visible { outline-color: var(--bd-ink); }
+
+/* One pixel of the picture is one cell. The line at the end stands under the letters that do not hang down */
+.bd-f-name { display: block; margin-top: clamp(40px, 6vw, 88px); }
+.bd-f-name img { display: block; width: calc(336px * var(--cells, 4)); max-width: none; height: auto; image-rendering: crisp-edges; image-rendering: pixelated; }
+.bd-f p.bd-f-law { position: absolute; left: 22px; bottom: 22px; display: flex; flex-wrap: wrap; gap: 6px 24px; max-width: none; margin: 0; font-size: 14px; }
+@media (min-width: 1724px) { .bd-f { --cells: 5; } }
+@media (max-width: 1405px) { .bd-f { --cells: 3; } }
+@media (max-width: 1070px) { .bd-f { --cells: 2; } .bd-f-top { grid-template-columns: minmax(0, 1fr); } .bd-f p.bd-f-law { bottom: 14px; } }
+@media (max-width: 715px) {
+  .bd-f-in { padding: 48px 18px 0; }
+  .bd-f nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; }
+  .bd-f nav ul { gap: 0; }
+  .bd-f nav a { display: block; padding: 8px 0; }
+  .bd-f h2 { margin-bottom: 4px; }
+  .bd-f-name { margin-top: 44px; }
+  .bd-f-name img { width: 100%; max-width: 590px; }
+  .bd-f p.bd-f-law { position: static; padding: 14px 0 20px; }
+  .bd-f-law a { padding: 6px 0; }
+}
+"#
