@@ -73,7 +73,7 @@ at `~/.cache/bloody/<name of this folder>/site/out`.
 | `scripts/templates.sh FOLDER` | A site of every template, built. `node scripts/template-pictures.mjs FOLDER` takes the pictures on `/templates` from there, and needs Chrome |
 | `node scripts/migrate-test.mjs` | What is behind `/tools/migrate`, which `scripts/migrate.sh` compiles first. With the folder of a project, how long that one takes |
 | `node scripts/search-test.mjs` | The part of search that runs in the browser |
-| `node --test site/functions/tests/*.test.mjs` | The server function behind the tools under `/tools`: which addresses it may ask, its limits, and what it finds. All of it on your own computer |
+| `node --test site/functions/tests/*.test.mjs` | The server functions behind the tools under `/tools` and the addresses under `/github.com`: what they may ask, their limits, and what they find. All of it on your own computer. The docs of repositories need the engine that `scripts/repos.sh` compiles |
 | `node scripts/dev-test.mjs http://localhost:3000/docs [<its file>]` | How a running dev server treats slow and idle connections and, with the file of the page, how it tells an open page of edits |
 
 Only the last three need Node.js. One workflow runs on a server: `.github/workflows/program-mac.yml` builds and tries the program for the

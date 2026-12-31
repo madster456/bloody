@@ -1,4 +1,8 @@
-# The function behind the tools
+# The functions of bloodydocs.com
+
+There are two: the one behind the tools, and [the docs of any repository](#the-docs-of-any-repository) under `/github.com`.
+
+## Behind the tools
 
 `/tools/docs-speed-test`, `/tools/docs-seo-checker` and `/tools/llms-txt-checker` are static pages. A browser may not read
 other sites, so they ask one small server function, `/api/check`, which loads the page that a visitor names and answers with
@@ -12,7 +16,7 @@ api/_check/           its parts. A host such as Vercel makes no function out of 
   limits.mjs          how often a visitor may ask, and how often a site may be tested
   handler.mjs         who gets an answer, and in which form
   speed.mjs seo.mjs agents.mjs    the three tests, with all that they say about a page
-serve.mjs             the site and the function on your own computer
+serve.mjs             the site and the functions on your own computer
 tests/                run them with: node --test site/functions/tests/*.test.mjs
 ```
 
@@ -72,3 +76,54 @@ copies: a host starts more of them under load and in other regions, and each beg
 be a browser on this site. So the host's firewall has to set the outer limit. Vercel's counts for each region on its own.
 
 An answer is kept for five minutes, so the same test twice asks a site once.
+
+## The docs of any repository
+
+`/github.com/owner/name` answers with the docs of that repository on GitHub, made when somebody asks for them.
+
+```
+api/repo.mjs          the function. `site/hosting/vercel.json` sends the addresses under /github.com to it
+api/_repo/
+  address.mjs         reads an address: owner, name, @ref, and the forms that GitHub itself has
+  github.mjs          asks GitHub, with a timer for each question and a limit for all of them
+  choose.mjs          which files the docs are made of. LIMITS is there
+  engine.mjs          runs engine.wasm, which is site/repos in Blood. scripts/repos.sh compiles it
+  handler.mjs         what is kept, for how long, and with which headers
+  words.mjs           the pages that say what went wrong
+```
+
+What happens: GitHub names the newest commit and lists its files. The ones that docs are made of are read, 1,500 at the
+most, and given to the engine, which has no network and no files of its own. It moves the docs of other tools as
+`bloody migrate` does. Pictures and code are not read: the pages lead to them on GitHub.
+
+### Publishing it
+
+1. **A token.** GitHub answers 60 questions an hour without one, and 5,000 with one. A new repository takes about three. Make a
+   fine-grained token with "Public repositories (read-only)" and no permissions at
+   https://github.com/settings/personal-access-tokens/new, and put it in the project's settings on Vercel as
+   `GITHUB_TOKEN`, marked as sensitive. The function reads public repositories only, whatever a token may see.
+2. **The engine.** `scripts/repos.sh` compiles it, and `scripts/site-hosting.sh` copies it with the function.
+3. **The firewall.** A rule for paths that begin with `/github.com` that lets 60 requests a minute through from one address. Without it,
+   somebody can use up the token's questions by asking for many repositories.
+
+### Safety
+
+Strangers write these pages, and they are shown under the domain of this site. So there are three walls:
+
+- `Site.guarded` renders them without scripts, forms, frames, event handlers and addresses that run code. Styles apply to the
+  text of the page alone and cannot lay anything over the rest.
+- The `Content-Security-Policy` names the few scripts of the interface by their hash. A script that got through would not
+  run, and no form can be sent.
+- No file of a repository is served from here. An address that is one leads to `raw.githubusercontent.com`, which marks
+  its files so that browsers do not run them.
+
+Each page says that the project does not run the site, and has a link to report it. Search engines are told not to list
+these pages. Each repository has an engine with a memory of its own.
+
+### What is kept
+
+- The host keeps an answer for five minutes and shows it for a day while it asks for a new one, so most visitors never reach the
+  function.
+- A running copy keeps the docs of 12 repositories. After a minute it asks GitHub whether there is a new commit, which costs
+  nothing of the 5,000 when there is none.
+- When GitHub does not answer, the docs that are there stay.
