@@ -97,6 +97,11 @@ export function makeHandler({ github = new GitHub({ token: process.env.GITHUB_TO
   return async function handle(request) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Only GET is answered here.\n', { status: 405, headers: { ...SAFE, Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' } });
     const url = new URL(request.url);
+    // A host can tell the address that was asked for in `at`, and the function's own in the URL. `path` is what
+    // Vercel calls the same. Neither is part of an address here.
+    const at = url.searchParams.get('at');
+    if (!/^\/github\.com(?:\/|$)/i.test(url.pathname)) url.pathname = '/github.com' + (at ? '/' + at.replace(/^\/+/, '') : '');
+    for (const name of ['at', 'path']) url.searchParams.delete(name);
     const asked = readPath(url.pathname);
     if (!asked) return page(404, sorryPage('address'), kept(300));
     if (asked.start) return go('/repos');

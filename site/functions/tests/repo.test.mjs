@@ -104,6 +104,11 @@ test('addresses lead to where they belong', { skip: !built && 'the engine is not
   const to = async (path) => (await ask(path)).headers.get('location');
   assert.equal(await to('/github.com'), '/repos');
   assert.equal(await to('/github.com/o/n/guide?x=1'), '/github.com/O/N/guide?x=1');
+  // What a host adds to say where the function is.
+  assert.equal(await to('/github.com/o/n/guide?at=o%2Fn%2Fguide&path=o%2Fn%2Fguide&x=1'), '/github.com/O/N/guide?x=1');
+  assert.equal(await to('/api/repo?at=o/n/guide'), '/github.com/O/N/guide');
+  assert.equal(await to('/api/repo'), '/repos');
+  assert.equal((await ask('/api/repo?at=O/N/guide')).status, 200);
   assert.equal(await to('/github.com/O/N/blob/main/docs/guide.md'), '/github.com/O/N/guide');
   assert.equal(await to('/github.com/O/N/tree/v1/docs'), '/github.com/O/N@v1');
   assert.equal(await to('/github.com/O/N/issues/1'), 'https://github.com/O/N/issues/1');

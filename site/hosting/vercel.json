@@ -1,7 +1,8 @@
 {
+  "functions": { "api/repo.mjs": { "includeFiles": "api/_repo/engine.wasm" } },
   "rewrites": [
     { "source": "/github.com", "destination": "/api/repo" },
-    { "source": "/github.com/:path*", "destination": "/api/repo" }
+    { "source": "/github.com/:path*", "destination": "/api/repo?at=:path*" }
   ],
   "headers": [
     { "source": "/install.sh", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] },
