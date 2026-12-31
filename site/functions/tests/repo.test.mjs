@@ -64,6 +64,8 @@ test('the files that docs are made of are read, and the rest is known by name', 
   const versions = choose(files('docs/a.md', 'docusaurus.config.js', 'versions.json', 'versioned_docs/version-1.9/a.md', 'versioned_docs/version-1.10/a.md', 'versioned_sidebars/version-1.9-sidebars.json', 'versioned_sidebars/version-1.10-sidebars.json', 'api_versioned_docs/version-1.0/b.md'));
   const all = [...versions.read, ...versions.names];
   assert.ok(all.includes('versioned_docs/version-1.10/a.md') && all.includes('versioned_sidebars/version-1.10-sidebars.json') && all.includes('api_versioned_docs/version-1.0/b.md') && !all.some((path) => path.includes('1.9')));
+  const beside = choose(files('docs.json', 'index.mdx', 'api/a.mdx', 'settings/b.mdx', 'tests/c.md', 'docs/d.adoc'));
+  assert.deepEqual([beside.read, beside.names], [['docs.json', 'api/a.mdx', 'settings/b.mdx', 'index.mdx'], ['tests/c.md', 'docs/d.adoc']]);
   const many = choose(Array.from({ length: 50 }, (_, i) => ({ path: `docs/${i}.md`, size: 100 })), { files: 20, one: 200, all: 1000, names: 5 });
   assert.deepEqual([many.read.length, many.names.length, many.cut], [10, 5, 40]);
 });
@@ -163,4 +165,20 @@ test('a page stays while GitHub does not answer, and follows a new commit', { sk
   assert.equal(reply.status, 503);
   assert.equal(reply.headers.get('cache-control'), 'no-store');
   assert.equal(reply.headers.get('retry-after'), '120');
+});
+
+test('a slow GitHub gives the pages that came, and names the others', async () => {
+  let time = 0;
+  const paths = Array.from({ length: 100 }, (_, i) => `docs/${i}.md`);
+  const github = new GitHub({ now: () => time, fetch: async (address) => {
+    if (address.includes('recursive=1') && !address.includes('/docs-tree')) throw new Error('too slow');
+    if (address.includes('/git/trees/docs-tree')) return Response.json({ tree: paths.map((path) => ({ path: path.slice(5), type: 'blob', size: 10 })) });
+    if (address.includes('/git/trees/')) return Response.json({ tree: [{ path: 'docs', type: 'tree', sha: 'docs-tree' }, { path: 'README.md', type: 'blob', size: 5 }] });
+    time += 300;
+    return new Response('# A\n');
+  } });
+  const { files, names, cut } = await github.read('o', 'n', COMMIT);
+  assert.ok(files.length > 20 && files.length < 101 && files.some(([path]) => path === 'README.md'));
+  assert.equal(files.length + names.length, 101);
+  assert.equal(cut, names.length);
 });

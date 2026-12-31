@@ -19,13 +19,13 @@ export class GitHub {
     return { 'User-Agent': 'bloodydocs.com', ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}), ...more };
   }
 
-  /** Asks the API. An answer is kept with its mark, since GitHub does not count a question whose answer is the same. */
-  async api(path, accept = 'application/vnd.github+json') {
+  /** Asks the API, for `time` at the most. An answer is kept with its mark, since GitHub does not count a question whose answer is the same. */
+  async api(path, accept = 'application/vnd.github+json', time = this.time) {
     const key = `${accept} ${path}`;
     const before = this.seen.get(key);
     let reply;
     try {
-      reply = await this.ask(API + path, { headers: this.headers({ Accept: accept, 'X-GitHub-Api-Version': '2022-11-28', ...(before ? { 'If-None-Match': before.mark } : {}) }), signal: AbortSignal.timeout(this.time), redirect: 'follow' });
+      reply = await this.ask(API + path, { headers: this.headers({ Accept: accept, 'X-GitHub-Api-Version': '2022-11-28', ...(before ? { 'If-None-Match': before.mark } : {}) }), signal: AbortSignal.timeout(time), redirect: 'follow' });
     } catch {
       throw new Sorry(504, 'slow');
     }
@@ -35,7 +35,12 @@ export class GitHub {
     if (reply.status === 401) throw new Sorry(503, 'token');
     if (reply.status === 403 || reply.status === 429) throw new Sorry(503, 'busy');
     if (!reply.ok) throw new Sorry(502, 'github');
-    const said = accept.endsWith('.sha') ? (await reply.text()).trim() : await reply.json();
+    let said;
+    try {
+      said = accept.endsWith('.sha') ? (await reply.text()).trim() : await reply.json();
+    } catch {
+      throw new Sorry(504, 'slow');
+    }
     const mark = reply.headers.get('etag');
     if (mark && !path.includes('/git/trees/')) {
       this.seen.delete(key);
@@ -60,7 +65,11 @@ export class GitHub {
 
   /** The files of the repository at `commit`: `{ path, size }` of each. */
   async files(owner, name, commit) {
-    const whole = await this.api(`/repos/${owner}/${name}/git/trees/${commit}?recursive=1`);
+    // The list of a very large repository takes GitHub too long, or is cut off.
+    const whole = await this.api(`/repos/${owner}/${name}/git/trees/${commit}?recursive=1`, undefined, this.time / 2).catch((error) => {
+      if (error.code !== 'slow') throw error;
+      return { truncated: true };
+    });
     const found = whole.tree ?? [];
     if (whole.truncated) {
       // Too many to be listed at once. The folders of the docs are asked for on their own.
@@ -77,36 +86,40 @@ export class GitHub {
     return found.filter((one) => one.type === 'blob' && one.mode !== '120000').map((one) => ({ path: one.path, size: one.size ?? 0 }));
   }
 
-  /** The bytes of the files `paths`, as `[path, bytes]`. One that does not come is left out. */
+  /**
+   * The bytes of the files `paths`, as `[path, bytes]`, and the paths of the ones that are `lost`. After a while what is
+   * there has to do: docs without some of their pages are better than none.
+   */
   async texts(owner, name, commit, paths) {
     const out = [];
-    const until = this.now() + 20_000;
+    const until = this.now() + this.time * 1.5;
+    const lost = [];
     let at = 0;
     let bytes = 0;
-    let lost = 0;
     const work = async () => {
       while (at < paths.length) {
         const path = paths[at++];
+        if (this.now() > until) { lost.push(path); continue; }
         for (let go = 0; go < 2; go += 1) {
-          if (this.now() > until) throw new Sorry(504, 'slow');
           try {
-            const reply = await this.ask(`${RAW}/${owner}/${name}/${commit}/${encoded(path)}`, { headers: this.headers(), signal: AbortSignal.timeout(this.time) });
+            const reply = await this.ask(`${RAW}/${owner}/${name}/${commit}/${encoded(path)}`, { headers: this.headers(), signal: AbortSignal.timeout(this.time / 3) });
             if (reply.status === 429 || reply.status === 403) throw new Sorry(503, 'busy');
             if (reply.ok) {
               const body = new Uint8Array(await reply.arrayBuffer());
               bytes += body.length;
-              if (body.length <= this.limits.one * 2 && bytes <= this.limits.all * 2) out.push([path, body]); else lost += 1;
+              if (body.length <= this.limits.one * 2 && bytes <= this.limits.all * 2) out.push([path, body]); else lost.push(path);
               break;
             }
-            if (reply.status === 404) { lost += 1; break; }
+            if (reply.status === 404) { lost.push(path); break; }
           } catch (error) {
             if (error instanceof Sorry) throw error;
           }
-          if (go > 0) lost += 1;
+          if (go > 0) lost.push(path);
         }
       }
     };
     await Promise.all(Array.from({ length: Math.min(24, paths.length) }, work));
+    if (out.length === 0 && paths.length > 0 && this.now() > until) throw new Sorry(504, 'slow');
     return { files: out, lost };
   }
 
@@ -114,6 +127,6 @@ export class GitHub {
   async read(owner, name, commit) {
     const { read, names, cut } = choose(await this.files(owner, name, commit), this.limits);
     const { files, lost } = await this.texts(owner, name, commit, read);
-    return { files, names, cut: cut + lost };
+    return { files, names: names.concat(lost), cut: cut + lost.length };
   }
 }

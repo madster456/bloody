@@ -46,9 +46,13 @@ export function choose(files, limits = LIMITS) {
   const own = settings.find((one) => /(?:^|\/)bloody\.json$/.test(one.path));
   // Everything that Bloody's own settings name is in their folder. Other tools reach out of theirs.
   const homes = own ? [folderOf(own.path)] : settings.slice(0, 4).map((one) => folderOf(one.path.replace(/\.vitepress\/.*$/, '')));
+  // These tools have their pages beside the settings, in folders with any name.
+  const beside = !own && settings.concat(mine.filter((one) => one.path === 'SUMMARY.md')).some((one) => /^(?:mint\.json|docs\.json|\.gitbook\.ya?ml|book\.toml|SUMMARY\.md|\.vitepress\/.*)$/.test(one.path));
   const rank = (path) => {
     if (path.length > 400) return 0;
     const page = PAGE.test(path);
+    // What the other tools have in AsciiDoc is not moved yet. Links to it lead to GitHub.
+    if (!own && /\.adoc$/i.test(path)) return 0;
     if (own) {
       const home = homes[0];
       if (!path.startsWith(home)) return 0;
@@ -61,7 +65,7 @@ export function choose(files, limits = LIMITS) {
     }
     if (settings.some((one) => one.path === path)) return 9;
     if (!path.includes('/')) return /^(?:package\.json|summary\.md)$/i.test(path) ? 8 : /^readme\.(?:md|markdown)$/i.test(path) ? 8 : TOP.test(path) || PAGE.test(path) ? 3 : 0;
-    const near = FOLDERS.test(path) || (/(?:^|\/)content\/docs\//.test(path) && !SAMPLES.test(path)) || homes.some((home) => home && path.startsWith(home));
+    const near = FOLDERS.test(path) || (/(?:^|\/)content\/docs\//.test(path) && !SAMPLES.test(path)) || homes.some((home) => home && path.startsWith(home)) || (beside && !SAMPLES.test(path));
     if (!near) return 0;
     if (/(?:^|\/)(?:meta\.json|_category_\.(?:json|ya?ml)|SUMMARY\.md|sidebars?\.[cm]?[jt]s|_meta\.[jt]sx?|_meta\.json)$/.test(path)) return 7;
     if (page) return /(?:^|\/)i18n\//.test(path) ? 4 : 5;
