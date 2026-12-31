@@ -18,6 +18,8 @@ priv fn all_written() -> Vec<Written> {
     all.push(static_site_page())
     all.push(blood_docs_page())
     all.push(generators_page())
+    all.push(terms_page())
+    all.push(privacy_page())
     all
 }
 
