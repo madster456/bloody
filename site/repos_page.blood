@@ -23,7 +23,7 @@ pub fn repos_page(site: bloody.Site, _src: bloody.Source) -> str {
     out.push_str("<style>$TOOLS_STYLE$REPOS_STYLE</style>\n<div class=\"bd-t\" data-repos=\"$root/github.com/\">\n<header class=\"bd-t-head\">\n<h1>Docs for any repository</h1>\n<p class=\"bd-t-lead\">Put <code>bloodydocs.com/</code> before the address of a repository on GitHub, and read its docs as a site.</p>\n")
     out.push_str("<form class=\"bd-t-form bd-js\" novalidate>\n<label for=\"repos-name\">Repository on GitHub</label>\n<div class=\"bd-t-field\"><input id=\"repos-name\" type=\"text\" inputmode=\"url\" autocomplete=\"off\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\" enterkeyhint=\"go\" maxlength=\"300\" placeholder=\"owner/name\" aria-describedby=\"repos-wrong repos-first\"><button class=\"bd-button\" type=\"submit\">Read the docs</button></div>\n<p class=\"bd-t-wrong\" id=\"repos-wrong\" role=\"alert\"></p>\n</form>\n<p class=\"bd-t-hint\" id=\"repos-first\">Such as")
     let first = repos_first()
-    for i in 0..first.len() { out.push_str("${if i == 0 { " " } else if i + 1 == first.len() { " or " } else { ", " }}<a href=\"$root/github.com/${first[i]}\">${first[i]}</a>") }
+    for i in 0..first.len() { out.push_str("${if i == 0 { " " } else if i + 1 == first.len() { " or " } else { ", " }}<a data-repo href=\"$ORIGIN/github.com/${first[i]}\">${first[i]}</a>") }
     out.push_str("</p>\n</header>\n<div class=\"bd-t-text bd-prose\">\n")
     out.push_str(tools_text(site, REPOS_TEXT))
     out.push_str("</div>\n</div>\n<script>$REPOS_SCRIPT</script>\n")
@@ -39,6 +39,7 @@ priv const REPOS_STYLE: str = r#"
 priv const REPOS_SCRIPT: str = r#"(function () {
   'use strict';
   var all = document.querySelector('[data-repos]'), form = all.querySelector('form'), field = form.querySelector('input'), button = form.querySelector('button'), wrong = form.querySelector('.bd-t-wrong');
+  document.querySelectorAll('[data-repo]').forEach(function (one) { one.href = all.getAttribute('data-repos') + one.textContent; });
   field.addEventListener('input', function () { wrong.textContent = ''; });
   form.addEventListener('submit', function (event) {
     event.preventDefault();
