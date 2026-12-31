@@ -83,7 +83,7 @@ Search engines are asked not to list these pages: a project's own site should be
 
 ## Is it your project? [#yours]
 
-You need nothing from us to have such a site at your own address. [Install Bloody](/docs/quick-start), or let [`bloody migrate`](/docs/migrate) do the first step.
+A small file in the repository gives these pages your name, colors and menu. [Docs for your repository](/docs/your-repository) shows how, and how to have the same docs at your own address.
 
 If you do not want your repository here, [tell us](https://github.com/madster456/bloody/issues/new?title=Please%20do%20not%20show%20my%20repository), and it goes.
 "#
