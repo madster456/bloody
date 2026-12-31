@@ -372,6 +372,17 @@ pub fn Server.pages(s: Server) -> u64 {
     n
 }
 
+/// Where readers of the docs begin: at the first page, or, when the sidebar leaves that one out, as it does
+/// a front page, at the first page in the sidebar. Empty when there is none.
+pub fn Server.begin(s: Server) -> str {
+    if s.sources.len() == 0 { return "" }
+    let src = s.sources[0]
+    for page in src.pages {
+        if page.listed && page.url == src.base_url { return page.url.clone() }
+    }
+    first_url(src.tree)
+}
+
 /// What the last check found that is worth saying and is not wrong: see `Site.notes`.
 pub fn Server.notes(s: Server) -> Vec<Error> { s.noted.clone() }
 
