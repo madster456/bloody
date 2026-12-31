@@ -37,11 +37,3 @@ export function onGitHub(rest) {
   if (/^\/(?:issues|pulls?|discussions|releases|actions|wiki|commits?|tags|branches|settings|security|pulse|graphs)(?:\/|$)/.test(rest)) return { elsewhere: true };
   return null;
 }
-
-/** The repository that somebody typed: an address of GitHub, `owner/name`, or the address of its docs here. */
-export function readTyped(text) {
-  const plain = text.trim().replace(/^git@github\.com:/i, '').replace(/^(?:git\+)?(?:https?|ssh|git):\/\//i, '').replace(/^(?:www\.|git@)/i, '').replace(/^bloodydocs\.com\//i, '').replace(/^github\.com\//i, '').replace(/[?#].*$/, '');
-  const found = readPath('/github.com/' + plain);
-  if (!found || found.start) return null;
-  return found.to ? readPath(found.to) : found;
-}

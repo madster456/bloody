@@ -1,0 +1,88 @@
+/// `/repos`: where a repository is asked for whose docs are read here. The addresses under `/github.com` are
+/// answered by a server function, which lies in `functions`, with the engine in `repos`.
+namespace site
+
+pub fn repos_route() -> bloody.Route {
+    bloody.Route {
+        url: "/repos",
+        title: "Read the docs of any GitHub repository",
+        description: "Put bloodydocs.com/ before the address of a GitHub repository, and read its README and docs as a site with a sidebar, search and dark mode.",
+        render: site.repos_page,
+        markdown: .Some(site.repos_told),
+    }
+}
+
+pub fn repos_told(_site: bloody.Site, _src: bloody.Source) -> str { REPOS_TEXT.clone() }
+
+/// Repositories to begin with: a README, a site for Bloody, and one with a front page of its own.
+priv fn repos_first() -> Vec<str> { ["orhun/batatui", "ardia-browser/ardia", "Spartan-Game-Studios/ichor-framework"] }
+
+pub fn repos_page(site: bloody.Site, _src: bloody.Source) -> str {
+    let root = bloody.html.escape(site.root)
+    let out = std.bytes.Bytes.with_capacity(16384)
+    out.push_str("<style>$TOOLS_STYLE$REPOS_STYLE</style>\n<div class=\"bd-t\" data-repos=\"$root/github.com/\">\n<header class=\"bd-t-head\">\n<h1>Docs for any repository</h1>\n<p class=\"bd-t-lead\">Put <code>bloodydocs.com/</code> before the address of a repository on GitHub, and read its docs as a site.</p>\n")
+    out.push_str("<form class=\"bd-t-form bd-js\" novalidate>\n<label for=\"repos-name\">Repository on GitHub</label>\n<div class=\"bd-t-field\"><input id=\"repos-name\" type=\"text\" inputmode=\"url\" autocomplete=\"off\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\" enterkeyhint=\"go\" maxlength=\"300\" placeholder=\"owner/name\" aria-describedby=\"repos-wrong repos-first\"><button class=\"bd-button\" type=\"submit\">Read the docs</button></div>\n<p class=\"bd-t-wrong\" id=\"repos-wrong\" role=\"alert\"></p>\n</form>\n<p class=\"bd-t-hint\" id=\"repos-first\">Such as")
+    let first = repos_first()
+    for i in 0..first.len() { out.push_str("${if i == 0 { " " } else if i + 1 == first.len() { " or " } else { ", " }}<a href=\"$root/github.com/${first[i]}\">${first[i]}</a>") }
+    out.push_str("</p>\n</header>\n<div class=\"bd-t-text bd-prose\">\n")
+    out.push_str(tools_text(site, REPOS_TEXT))
+    out.push_str("</div>\n</div>\n<script>$REPOS_SCRIPT</script>\n")
+    out.to_str() ?? ""
+}
+
+priv const REPOS_STYLE: str = r#"
+.bd-t-lead code { font-size: 0.9em; color: var(--bd-ink); }
+.bd-t-field .bd-button[aria-busy] { cursor: progress; opacity: 0.7; }
+"#
+
+/// Takes what somebody pastes: an address of GitHub in any form, or `owner/name`.
+priv const REPOS_SCRIPT: str = r#"(function () {
+  'use strict';
+  var all = document.querySelector('[data-repos]'), form = all.querySelector('form'), field = form.querySelector('input'), button = form.querySelector('button'), wrong = form.querySelector('.bd-t-wrong');
+  field.addEventListener('input', function () { wrong.textContent = ''; });
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var text = field.value.trim().replace(/^git@github\.com:/i, '').replace(/^(?:git\+)?(?:https?|ssh|git):\/\//i, '').replace(/^(?:www\.|git@)/i, '').replace(/^bloodydocs\.com\//i, '').replace(/^github\.com\//i, '').replace(/[?#].*$/, '');
+    var found = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})(@[A-Za-z0-9._+-]+)?(\/(?:tree|blob)\/.+)?(?:\/.*)?$/.exec(text);
+    if (!found) {
+      wrong.textContent = text ? 'A repository is written as owner/name, or as its address on GitHub.' : 'Type the name of a repository, such as owner/name.';
+      field.focus();
+      return;
+    }
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = 'Opening\u2026';
+    location.href = all.getAttribute('data-repos') + found[1] + '/' + found[2].replace(/\.git$/i, '') + (found[3] || '') + (found[4] || '');
+  });
+  addEventListener('pageshow', function () { button.removeAttribute('aria-busy'); button.textContent = 'Read the docs'; });
+})();"#
+
+priv const REPOS_TEXT: str = r#"## What you see [#what]
+
+- **A repository with docs for Bloody** looks as its makers want it: their colors, their menu, their logo.
+- **Docs made with another tool**, such as Docusaurus, Mintlify, MkDocs or mdBook, keep their pages and their sidebar.
+- **A folder of Markdown** called `docs` becomes a site, with the README as its first page.
+- **A README alone** is a page, beside the changelog and other Markdown at the top of the repository.
+
+Every page can be copied as Markdown, and `llms.txt` lists them all for coding agents.
+
+## Addresses [#addresses]
+
+```txt
+bloodydocs.com/github.com/owner/name           the main branch
+bloodydocs.com/github.com/owner/name@v1.2.0    a tag, a branch or a commit
+```
+
+A new commit shows after a few minutes.
+
+## What is left out [#left-out]
+
+Other people write these pages, so scripts, forms and embedded sites are taken out of them, and styles apply only to the text of a page. Pictures and code stay on GitHub, and links to them lead there. Private repositories are never shown, and very large ones only in part.
+
+Search engines are asked not to list these pages: a project's own site should be the one that people find.
+
+## Is it your project? [#yours]
+
+You need nothing from us to have such a site at your own address. [Install Bloody](/docs/quick-start), or let [`bloody migrate`](/docs/migrate) do the first step.
+
+If you do not want your repository here, [tell us](https://github.com/madster456/bloody/issues/new?title=Please%20do%20not%20show%20my%20repository), and it goes.
+"#

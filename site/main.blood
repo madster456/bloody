@@ -48,6 +48,7 @@ pub fn site() -> bloody.Site {
                 bloody.Link { text: "Docs generators", url: "/open-source-documentation-generators", description: "How to choose an open-source one" },
                 bloody.Link { text: "Templates", url: "/templates", description: "Start from a site like yours" },
                 bloody.Link { text: "Free tools", url: "/tools", description: "Test your docs, or move them here" },
+                bloody.Link { text: "Any repository", url: "/repos", description: "Read its docs here" },
                 // The footer lists what is here too.
             ] },
         ],
@@ -77,7 +78,7 @@ priv fn routes() -> Vec<bloody.Route> {
         description: "Docs that are made with Bloody.",
         render: site.showcase_page,
         markdown: .Some(site.showcase_told),
-    }]
+    }, repos_route()]
     all.append_cloned(written_routes())
     all
 }
