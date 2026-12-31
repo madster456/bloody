@@ -34,7 +34,7 @@ test "the components on the homepage render without problems" {
 
 test "the homepage says what it is, and links to the docs and the language" {
     let html = home(site.site(), empty_source())
-    assert html.contains("<h1 id=\"bd-h-title\">The docs framework built on Blood.</h1>")
+    assert html.contains("<h1 id=\"bd-h-title\">Bloody good docs.</h1>")
     assert html.contains("href=\"/docs\">Read the docs</a>")
     assert html.contains("https://blood-lang.org")
     assert html.contains("community project")

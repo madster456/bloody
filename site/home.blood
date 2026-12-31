@@ -106,7 +106,7 @@ priv fn push_hero(mut out: std.bytes.Bytes, site: bloody.Site, src: bloody.Sourc
     out.push_str("<section class=\"bd-h-hero bd-h-night\" aria-labelledby=\"bd-h-title\">\n<div class=\"bd-h-sky\">\n")
     push_art(mut out, site, "horizon", "horizon-small", 640, 210)
     out.push_str("<button type=\"button\" class=\"bd-h-pause\" hidden></button>\n")
-    out.push_str("<div class=\"bd-h-lead\">\n<h1 id=\"bd-h-title\">The docs framework built on Blood.</h1>\n<p>An open-source static site generator for docs. Write Markdown, and get navigation, search and components. Use our UI, or bring your own.</p>\n<div class=\"bd-h-actions\">")
+    out.push_str("<div class=\"bd-h-lead\">\n<h1 id=\"bd-h-title\">Bloody good docs.</h1>\n<p>Bloody is an open-source docs framework built on Blood. Write Markdown, and get a site with navigation, search and components. Use our UI, or bring your own.</p>\n<div class=\"bd-h-actions\">")
     push_link(mut out, "bd-h-button", site.docs_url(), "Read the docs")
     out.push_str("<div class=\"bd-h-install\"><code tabindex=\"0\" aria-label=\"Command that installs Bloody\">")
     esc(mut out, INSTALL)
