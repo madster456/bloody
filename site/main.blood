@@ -2,14 +2,14 @@
 namespace site
 
 /// What the site is about, for search engines and link previews.
-priv const ABOUT: str = "An open-source static site generator for docs. Write Markdown, and get navigation, search and components. Use our UI, or bring your own."
+priv const ABOUT: str = "Bloody is an open-source docs framework built on Blood. Write Markdown, and get a site with navigation, search and components. Use our UI, or bring your own."
 
 /// The program that the home page is about, for search engines. The page says each of these to readers too.
 priv const PROGRAM: str = r#"{
     "@type": "SoftwareApplication",
     "name": "Bloody",
     "url": "https://bloodydocs.com/",
-    "description": "An open-source static site generator for docs, built on Blood.",
+    "description": "An open-source docs framework and static site generator, built on Blood.",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Linux on x86-64, macOS on Apple silicon, Windows in WSL",
     "license": "https://opensource.org/license/mit",
