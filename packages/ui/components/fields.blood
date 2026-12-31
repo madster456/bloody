@@ -85,15 +85,21 @@ priv fn linked(doc: str, links: Vec<TypeLink>) -> str {
 }
 
 /// Appends the entry of a definition list that says what a function takes or answers.
-priv fn push_part(mut out: std.bytes.Bytes, name: str, kind: str, doc: str, links: Vec<TypeLink>) {
+priv fn push_part(mut out: std.bytes.Bytes, name: str, kind: str, doc: str, links: Vec<TypeLink>, untrusted: bool) {
     out.push_str("<div class=\"bd-field-part\"><p>")
     if name.len() > 0 {
         push_code(mut out, if kind.len() > 0 { "$name: " } else { name.clone() })
     }
     if kind.len() > 0 { push_kind(mut out, kind, links) }
     out.push_str("</p>")
-    if doc.len() > 0 { out.push_str(bloody.markdown.to_html(linked(doc, links))) }
+    if doc.len() > 0 { out.push_str(doc_html(doc, links, untrusted)) }
     out.push_str("</div>")
+}
+
+/// `doc`, which is Markdown, as HTML.
+priv fn doc_html(doc: str, links: Vec<TypeLink>, untrusted: bool) -> str {
+    let html = bloody.markdown.to_html(linked(doc, links))
+    if untrusted { bloody.html.clean(html) } else { html }
 }
 
 /// Appends the start of an entry of a definition list, up to what it says about `name`.
@@ -105,7 +111,7 @@ priv fn push_fact(mut out: std.bytes.Bytes, name: str) {
 
 /// Appends what the type of `f` is, what it holds when nothing is given, and what goes in and out
 /// of it when it is a function.
-priv fn push_facts(mut out: std.bytes.Bytes, f: Field, words: bloody.Labels) {
+priv fn push_facts(mut out: std.bytes.Bytes, f: Field, words: bloody.Labels, untrusted: bool) {
     out.push_str("<dl class=\"bd-field-facts\">")
     if f.kind.len() > 0 {
         push_fact(mut out, words.field_type)
@@ -132,12 +138,12 @@ priv fn push_facts(mut out: std.bytes.Bytes, f: Field, words: bloody.Labels) {
     }
     if f.params.len() > 0 {
         push_fact(mut out, if f.params.len() == 1 { words.field_parameter } else { words.field_parameters })
-        for one in f.params { push_part(mut out, one.name, one.kind, one.doc, f.links) }
+        for one in f.params { push_part(mut out, one.name, one.kind, one.doc, f.links, untrusted) }
         out.push_str("</dd></div>")
     }
     if f.returns.len() > 0 {
         push_fact(mut out, words.field_returns)
-        push_part(mut out, "", read_fn(f.kind).returns, f.returns, f.links)
+        push_part(mut out, "", read_fn(f.kind).returns, f.returns, f.links, untrusted)
         out.push_str("</dd></div>")
     }
     out.push_str("</dl>\n")
@@ -145,8 +151,8 @@ priv fn push_facts(mut out: std.bytes.Bytes, f: Field, words: bloody.Labels) {
 
 /// Rows for `fields`, each of which opens in place. `title` stands above them; `prefix` starts
 /// their ids, so with `site` the field `title` is at `#site-title`; `open` starts them all open.
-/// `words` are the page's: `Props.labels`.
-pub fn field_list(title: str, prefix: str, fields: Vec<Field>, open: bool, words: bloody.Labels = bloody.Labels {}) -> str {
+/// `words` are the page's: `Props.labels`, and `untrusted` is as `Props.untrusted`.
+pub fn field_list(title: str, prefix: str, fields: Vec<Field>, open: bool, words: bloody.Labels = bloody.Labels {}, untrusted: bool = false) -> str {
     let out = std.bytes.Bytes.with_capacity(512 + fields.len() * 512)
     out.push_str("<div class=\"bd-fields\">\n<div class=\"bd-fields-head\"><span>")
     say(mut out, if title.len() > 0 { title } else { words.field })
@@ -169,11 +175,11 @@ pub fn field_list(title: str, prefix: str, fields: Vec<Field>, open: bool, words
             out.push_str("<div class=\"bd-field-deprecated\">")
             out.push_str(bloody.icon("warning"))
             out.push_str("<div>")
-            out.push_str(bloody.markdown.to_html(linked("${words.field_deprecated}. ${f.deprecated}", f.links)))
+            out.push_str(doc_html("${words.field_deprecated}. ${f.deprecated}", f.links, untrusted))
             out.push_str("</div></div>\n")
         }
-        if f.doc.len() > 0 { out.push_str(bloody.markdown.to_html(linked(f.doc, f.links))) }
-        push_facts(mut out, f, words)
+        if f.doc.len() > 0 { out.push_str(doc_html(f.doc, f.links, untrusted)) }
+        push_facts(mut out, f, words, untrusted)
         out.push_str("</div></details>\n")
     }
     out.push_str("</div>\n")
@@ -389,5 +395,5 @@ pub fn fields(p: bloody.Props) -> str {
         if misplaced.len() > 0 { return misplaced }
     }
     let prefix = if p.has("id") { p.attr("id") } else { p.label.clone() }
-    field_list(p.label, prefix, found, p.has("open"), p.labels)
+    field_list(p.label, prefix, found, p.has("open"), p.labels, p.untrusted)
 }
