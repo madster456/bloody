@@ -235,6 +235,17 @@ priv fn tags_as_elements(text: str) -> str {
         let at: u64 = 0
         while at < row.len() {
             let from = bloody.html.find_or_end(row, "{%", at)
+            let code = bloody.html.find_or_end(row, "`", at)
+            if code < from {
+                // What is written as code stays as it is.
+                let n = run_of(row, code, '`')
+                let end = code + n
+                while end < row.len() && run_of(row, end, '`') != n { end += std.num.max(run_of(row, end, '`'), 1) }
+                let next = if end < row.len() { end + n } else { code + n }
+                out.push_str(row[at..next])
+                at = next
+                continue
+            }
             out.push_str(row[at..from])
             if from >= row.len() { break }
             let to = bloody.html.find_or_end(row, "%}", from)
@@ -242,13 +253,30 @@ priv fn tags_as_elements(text: str) -> str {
                 out.push_str(row[from..])
                 break
             }
-            out.push_str(element_for(row[from + 2..to].trim().clone()))
+            let made = element_for(row[from + 2..to].trim().clone())
+            out.push_str(if made.len() > 0 { made } else { row[from..to + 2].clone() })
             at = to + 2
         }
     }
     out.to_str() ?? text.clone()
 }
 
+/// Whether `name` is one that a tag can have: letters, digits, `-` and `_`, with a letter first.
+priv fn names_a_tag(name: str) -> bool {
+    if name.len() == 0 || !is_name_start(name.byte(0)) || name.byte(0) >= 0x80 { return false }
+    for i in 0..name.len() {
+        if name.byte(i) >= 0x80 || (!is_name_part(name.byte(i)) && name.byte(i) != '-') { return false }
+    }
+    true
+}
+
+/// `text` with a capital first, when that is a letter of the alphabet that English has.
+priv fn with_capital(text: str) -> str {
+    if text.len() == 0 || text.byte(0) >= 0x80 { return text.clone() }
+    "${std.text.ascii_upper_str(text[0..1].clone())}${text[1..]}"
+}
+
+/// The element that the tag `said` is. Empty when it is no tag.
 priv fn element_for(said: str) -> str {
     let alone = said.ends_with("/")
     let text = if alone { said[0..said.len() - 1].trim().clone() } else { said.clone() }
@@ -256,6 +284,7 @@ priv fn element_for(said: str) -> str {
     let name = text[0..to].clone()
     let rest = text[to..].trim().clone()
     let closes = name.starts_with("/") || name.starts_with("end")
+    if !names_a_tag(if name.starts_with("/") { name[1..].clone() } else { name.clone() }) { return "" }
     if name.starts_with("/") { name = name[1..].clone() } else if name.starts_with("end") { name = name[3..].clone() }
     let made = match name {
         "hint" | "callout" | "aside" | "admonition" => "Callout"

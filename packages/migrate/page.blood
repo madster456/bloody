@@ -830,7 +830,7 @@ priv fn admonition(w: World, mut st: Sheet, mut f: Flow, part: Part, s: str, fro
     let words = label(inline(w, mut st, title, no))
     if words.len() == 0 && !stated && name.len() > 0 && (kind.len() == 0 || one_of(name, "abstract summary tldr question help faq failure fail missing bug example quote cite todo")) {
         // The name of the kind is what Material shows.
-        words = "${std.text.ascii_upper_str(name[0..1].clone())}${name[1..]}"
+        words = with_capital(name)
     }
     if folds {
         push_block(mut f, lead, block(":::details[${if words.len() > 0 { words } else { bloody.html.title_case(name) }}]${if open { "{open}" } else { "" }}", "\n$body\n"))

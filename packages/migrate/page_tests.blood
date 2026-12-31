@@ -697,3 +697,15 @@ All of them.
 :::
 "##
 }
+
+test "what only looks like a tag of GitBook stays" {
+    let out = page("a.md", "# A\n\nWrite `{% hint %}` or ``{%…%}`` in code.\n\nNot one: {%…%}, {%  %}, {% 5 %}, {% émile %}.\n\nOpen ` alone.\n\n{% hint %}\n\nText\n\n{% endhint %}\n", .GitBook).text
+    assert out.contains("Write `{% hint %}` or ``{%…%}`` in code.")
+    assert out.contains("Not one: {%…%}, {%  %}, {% 5 %}, {% émile %}.")
+    assert out.contains(":::")
+}
+
+test "names that start with a letter outside of ASCII do not break off" {
+    assert page("a.md", "# A\n\n!!! élan\n    Text\n\n!!! … \n    Text\n", .MkDocs).text.contains("Text")
+    assert page("a.md", "# A\n\n++ctrl+é++ and ++…++\n", .MkDocs).text.contains("é")
+}

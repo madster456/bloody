@@ -378,7 +378,7 @@ priv fn keys_for(keys: str) -> str {
             "space" | "spacebar" => "Space"
             "page-up" => "PageUp"
             "page-down" => "PageDown"
-            _ => if one.len() <= 1 { std.text.ascii_upper_str(one) } else { "${std.text.ascii_upper_str(one[0..1].clone())}${one[1..]}" }
+            _ => with_capital(one)
         })
     }
     joined_with(out, "+")
