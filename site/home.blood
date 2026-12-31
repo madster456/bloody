@@ -122,7 +122,8 @@ priv fn push_hero(mut out: std.bytes.Bytes, site: bloody.Site, src: bloody.Sourc
 /// The homepage's HTML.
 pub fn home(site: bloody.Site, src: bloody.Source) -> str {
     let out = std.bytes.Bytes.with_capacity(131072)
-    out.push_str("<style>")
+    let font = "${bloody.html.escape(site.root)}/fonts/Redaction50.woff2"
+    out.push_str("<link rel=\"preload\" as=\"font\" type=\"font/woff2\" crossorigin href=\"$font\">\n<style>@font-face { font-family: \"Redaction 50\"; font-display: swap; src: url(\"$font\") format(\"woff2\"); }\n")
     out.push_str(HOME_STYLE)
     push_accent_styles(mut out)
     out.push_str("</style>\n<div class=\"bd-h\">\n")

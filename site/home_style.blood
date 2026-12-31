@@ -27,7 +27,11 @@ pub const HOME_STYLE: str = r#".bd-h { padding-bottom: 8px; font-family: var(--b
 .bd-h-sky { position: relative; padding: clamp(48px, 6.4vw, 104px) clamp(20px, 4.4vw, 72px) 170px; }
 .bd-h-art-horizon { --w: 640; --h: 210; --size: 4; bottom: calc(-49 * var(--cell)); left: 72%; left: round(72%, 1px); margin-left: calc(-461 * var(--cell)); }
 .bd-h-lead { position: relative; max-width: 1608px; margin: 0 auto; }
-.bd-h h1 { font-weight: 500; font-size: clamp(44px, 6.7vw, 116px); line-height: 0.98; letter-spacing: -0.045em; max-width: 9.8em; text-wrap: balance; color: #fff; }
+/* Times at the width and height of Redaction 50, until that has loaded */
+@font-face { font-family: "Redaction 50 stand-in"; src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"); size-adjust: 108%; ascent-override: 83.3%; descent-override: 27.8%; line-gap-override: 0%; }
+/* The headline is in Redaction 50, which is drawn on a grid of 20 squares to the em. So its sizes are multiples of 20
+   pixels, and each square is a whole number of pixels */
+.bd-h h1 { font-family: "Redaction 50", "Redaction 50 stand-in", Georgia, serif; font-weight: 400; font-synthesis: none; font-size: 120px; line-height: 0.95; max-width: 9em; text-wrap: balance; color: #fff; }
 .bd-h-lead p { margin-top: clamp(18px, 1.9vw, 30px); max-width: 33em; font-size: 17px; line-height: 1.5; color: #c9c9c6; }
 .bd-h-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
 .bd-h-button { display: inline-flex; align-items: center; height: 42px; padding: 0 18px; border-radius: 9px; background: var(--bd-accent-fill, #d3001f); color: #fff; font-weight: 500; text-decoration: none; }
@@ -218,7 +222,9 @@ pub const HOME_STYLE: str = r#".bd-h { padding-bottom: 8px; font-family: var(--b
 .bd-h-run > * { height: 100%; margin: 0; }
 .bd-h-note { max-width: 46em; margin: clamp(40px, 5vw, 72px) 0 24px; padding: 0 14px; font-size: 15px; line-height: 1.6; color: var(--bd-muted); text-wrap: pretty; }
 
+@media (max-width: 1540px) { .bd-h h1 { font-size: 100px; } }
 @media (max-width: 1110px) {
+  .bd-h h1 { font-size: 80px; }
   .bd-h-sky { padding-bottom: 204px; }
   .bd-h-art-horizon { bottom: calc(-59 * var(--cell)); }
   .bd-h-markdown, .bd-h-line, .bd-h-api, .bd-h-links, .bd-h-bare, .bd-h-theme, .bd-h-find, .bd-h-blocks { grid-column: span 24; }
@@ -235,6 +241,7 @@ pub const HOME_STYLE: str = r#".bd-h { padding-bottom: 8px; font-family: var(--b
   .bd-h-intro > div { padding: 0; }
 }
 @media (max-width: 700px) {
+  .bd-h h1 { font-size: 60px; text-wrap: wrap; }
   .bd-h-sky { padding: 52px 18px 250px; }
   .bd-h-more { display: none; }
   .bd-h-lead p { font-size: 16px; }
