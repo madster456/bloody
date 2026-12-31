@@ -240,10 +240,15 @@ priv fn adoc_form(code: str, opts: Options) -> str {
             _ => {
                 let quoted = false
                 attrs = ","
+                let done: u64 = 0
                 for k in 0..inner.len() {
                     if inner.byte(k) == '"' { quoted = !quoted }
-                    attrs.push(if inner.byte(k) == ' ' && !quoted { "," } else { inner[k..k + 1] })
+                    if inner.byte(k) != ' ' || quoted { continue }
+                    attrs.push(inner[done..k])
+                    attrs.push(",")
+                    done = k + 1
                 }
+                attrs.push(inner[done..])
             }
         }
         i = close + 1
