@@ -1,4 +1,4 @@
-// Runs the site and its function on this computer, the way the host does: node site/functions/serve.mjs
+// Runs the site and its functions on this computer, the way the host does: node site/functions/serve.mjs
 //
 //   --site FOLDER   the built site, out/ beside this folder when it is left out
 //   --port N        3346 when it is left out
@@ -8,6 +8,7 @@ import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import check from './api/check.mjs';
+import repo from './api/repo.mjs';
 
 const arg = (name, usual) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : usual; };
 const root = resolve(arg('site', join(dirname(fileURLToPath(import.meta.url)), '..', 'out')));
@@ -25,13 +26,14 @@ async function file(path) {
 
 createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host}`);
-  if (url.pathname === '/api/check') {
+  const answers = url.pathname === '/api/check' ? check : /^\/github\.com(?:\/|$)/.test(url.pathname) ? repo : null;
+  if (answers) {
     const gone = new AbortController();
     response.on('close', () => gone.abort());
     const headers = new Headers(Object.entries(request.headers).filter(([, value]) => typeof value === 'string'));
     headers.set('x-real-ip', request.socket.remoteAddress ?? '');
     const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : Readable.toWeb(request);
-    const answer = await check.fetch(new Request(url, { method: request.method, headers, body, duplex: 'half', signal: gone.signal }));
+    const answer = await answers.fetch(new Request(url, { method: request.method, headers, body, duplex: 'half', signal: gone.signal }));
     response.writeHead(answer.status, Object.fromEntries(answer.headers));
     if (answer.body) Readable.fromWeb(answer.body).on('error', () => response.destroy()).pipe(response);
     else response.end();
