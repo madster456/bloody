@@ -371,8 +371,13 @@ priv fn push_component(mut out: std.bytes.Bytes, mut st: Pre, opts: Options, id:
     let line = st.uses[id].line
     let wrong = lacks(mut call, opts, found)
     if wrong.len() > 0 {
-        push_on_line(mut out, bloody.problem(wrong), line)
-        if found >= opts.components.len() { push_on_line(mut out, call.body, line) }
+        let own = found >= opts.components.len()
+        if opts.untrusted {
+            // Readers of a page by others cannot make what it lacks. They get what is in it, or that it is not there.
+            wrong = if own { "`${call.name}`, a component of the project's own." } else { "`${call.label}`, which the project makes with code of its own." }
+        }
+        if !opts.untrusted || !own || call.body.trim().len() == 0 { push_on_line(mut out, bloody.problem(wrong), line) }
+        if own { push_on_line(mut out, call.body, line) }
         return
     }
     give(mut st.given, call)
@@ -523,6 +528,23 @@ priv fn take_problems(move html: str, mut problems: Vec<str>, mut lines: Vec<u64
     out.into_str() ?? ""
 }
 
+/// `html` with a line for its readers in place of every problem box, which is for who writes the page.
+priv fn as_notes(move html: str) -> str {
+    let open = "$PROBLEM>"
+    if !html.contains(open) { return html }
+    let out = std.bytes.Bytes.with_capacity(html.len())
+    let at: u64 = 0
+    while at < html.len() {
+        let from = bloody.html.find_or_end(html, open, at)
+        out.push_str(html[at..from])
+        if from >= html.len() { break }
+        let end = bloody.html.find_or_end(html, "</div>", from)
+        out.push_str("<p><em>Not shown here: ${html[from + open.len()..end]}</em></p>")
+        at = std.num.min(end + "</div>".len(), html.len())
+    }
+    out.into_str() ?? ""
+}
+
 /// A run of `[step]` headings being written: their level, how deep in the page's blocks they
 /// are, and how many there have been.
 @derive(Copy)
@@ -622,6 +644,7 @@ priv fn write(move parsed: str, mut st: Pre, opts: Options) -> Rendered {
     let problems: Vec<str> = []
     let problem_lines: Vec<u64> = []
     let shown = take_problems(done, mut problems, mut problem_lines)
+    if opts.untrusted { shown = as_notes(shown) }
     Rendered { html: shown, toc: w.toc, sections: w.sections, problems, problem_lines, warnings: w.warnings, links: w.links, anchors: w.anchors }
 }
 

@@ -64,3 +64,14 @@ test "a copy of a site leads to itself" {
     let html = bloody.markdown.render("[a](/docs/b) ![c](/docs/c.png) [d](e.md) [f](/g)\n", bloody.markdown.Options { file: "x/y.md", base_url: "/r", home: .Some(home), root: "/r" }).html
     for want in ["href=\"/r/b\"", "src=\"/r/c.png\"", "href=\"/r/x/e\"", "href=\"https://a.example/g\""] { assert html.contains(want) }
 }
+
+priv fn by_others(src: str) -> str { bloody.markdown.render(src, bloody.markdown.Options { untrusted: true }).html }
+
+test "what a page by others lacks is said to its readers" {
+    let away = by_others("::price-table[Pro]{plan=x}\n\nEnd.\n")
+    assert away.contains("<p><em>Not shown here: <code>price-table</code>, a component of the project's own.</em></p>") && away.contains("<p>End.</p>")
+    let kept = by_others(":::price-table{plan=pro}\nInside **bold**\n:::\n\na :badge[New] b\n\n:::other\nlast\n")
+    for want in ["<p>Inside <strong>bold</strong></p>", ":badge[New]", "<p>last</p>"] { assert kept.contains(want) }
+    for bad in ["bd-problem", "Not shown", "never closed", "so make it"] { assert !kept.contains(bad) }
+    assert !by_others("::<script>x</script>\n\n:::a\"b<i>\n:::\n").contains("<script")
+}

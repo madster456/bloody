@@ -223,6 +223,8 @@ priv fn read(src: str, opts: Options) -> Pre {
     }
     end_page(mut st)
     write_notes(mut st, opts)
+    // What is wrong with a page by others is not for its readers.
+    if opts.untrusted { st.reports.clear() }
     for i in 0..st.reports.len() {
         st.out.push_str("\n\n")
         st.out.push_str(on_line(bloody.problem(st.reports[i]), st.report_lines[i]))
@@ -1051,8 +1053,12 @@ priv fn directive(mut st: Pre, opts: Options, text: str) -> bool {
         // Prose may start with two colons, but not go on like a call.
         let called = found < opts.components.len() || d.name.len() == rest.len() || rest.byte(d.name.len()) != ' '
         if !called && near(d.name, block_names(opts)).len() == 0 { return false }
-        report(mut st, no_leaf(opts, d.name))
-        return true
+        if !opts.untrusted {
+            report(mut st, no_leaf(opts, d.name))
+            return true
+        }
+        // The reader of a page by others is told that something is missing here, by `lacks`.
+        if found < opts.components.len() { return false }
     }
     let id = add_use(mut st, opts, d, found)
     mark(mut st, 'l', id, st.place.holds.len())
