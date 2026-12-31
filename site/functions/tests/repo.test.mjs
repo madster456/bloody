@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { onGitHub, readPath } from '../api/_repo/address.mjs';
 import { choose } from '../api/_repo/choose.mjs';
+import { Docs } from '../api/_repo/engine.mjs';
 import { GitHub } from '../api/_repo/github.mjs';
 import { makeHandler } from '../api/_repo/handler.mjs';
 
@@ -194,6 +195,18 @@ test('a slow GitHub gives the pages that came, and names the others', async () =
   assert.ok(files.length > 20 && files.length < 101 && files.some(([path]) => path === 'README.md'));
   assert.equal(files.length + names.length, 101);
   assert.equal(cut, names.length);
+});
+
+test('a project with a front page opens on its docs', { skip: !built }, async () => {
+  const at = async (files) => {
+    const docs = await Docs.open({ owner: 'o', name: 'n', commit: COMMIT, root: '/github.com/o/n' }, files.map(([path, text]) => [path, new TextEncoder().encode(text)]), []);
+    const { status, location } = docs.answer('/github.com/o/n');
+    return location || status;
+  };
+  const settings = ['bloody.json', '{ "title": "N", "content": "content", "baseUrl": "" }'], page = ['content/docs/index.md', '# Start\n'], front = ['content/index.md', '# Buy it\n'];
+  assert.equal(await at([settings, front, page, ['content/meta.json', '{ "pages": ["docs"] }']]), '/github.com/o/n/docs');
+  assert.equal(await at([settings, front, page]), 200);
+  assert.equal(await at([['docs/.vitepress/config.mjs', "export default { title: 'V', themeConfig: { sidebar: [{ text: 'Guide', link: '/guide' }] } }"], ['docs/index.md', '---\nlayout: home\nhero:\n  name: V\n---\n'], ['docs/guide.md', '# Guide\n']]), '/github.com/o/n/guide');
 });
 
 test('an answer that never ends is given up', async () => {

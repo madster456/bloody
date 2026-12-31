@@ -247,6 +247,11 @@ priv fn answer(docs: Docs, target: str) -> bloody.Reply {
     provide { std.sys.MemFs } {
         let server = opened(docs, described(docs))
         reply = server.respond(target)
+        if reply.status == 200 && (path == docs.repo.root || path == "${docs.repo.root}/") {
+            // Who asks for the docs of a project gets those, and not the front page that sells it.
+            let begin = server.begin()
+            if begin.len() > 0 && begin != docs.repo.root && begin != "${docs.repo.root}/" { reply = bloody.Reply { status: 302, kind: "text/plain; charset=utf-8", body: [], location: begin } }
+        }
     }
     reply
 }
