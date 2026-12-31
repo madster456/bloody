@@ -19,13 +19,36 @@ export class GitHub {
     return { 'User-Agent': 'bloodydocs.com', ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}), ...more };
   }
 
+  /**
+   * Asks for `address` and gives the answer to `read`, all within `time`. The timer is ours: the one of
+   * `AbortSignal.timeout` can be gone while the body is on its way, and then nothing ever comes back.
+   */
+  async asked(address, headers, time, read) {
+    const stop = new AbortController();
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => { no(new Error('late')); stop.abort(); }, time); });
+    const work = async () => {
+      const reply = await this.ask(address, { headers, signal: stop.signal, redirect: 'follow' });
+      if (reply.ok) return [reply, await read(reply)];
+      await reply.body?.cancel();
+      return [reply];
+    };
+    try {
+      return await Promise.race([work(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Asks the API, for `time` at the most. An answer is kept with its mark, since GitHub does not count a question whose answer is the same. */
   async api(path, accept = 'application/vnd.github+json', time = this.time) {
     const key = `${accept} ${path}`;
     const before = this.seen.get(key);
     let reply;
+    let said;
     try {
-      reply = await this.ask(API + path, { headers: this.headers({ Accept: accept, 'X-GitHub-Api-Version': '2022-11-28', ...(before ? { 'If-None-Match': before.mark } : {}) }), signal: AbortSignal.timeout(time), redirect: 'follow' });
+      const headers = this.headers({ Accept: accept, 'X-GitHub-Api-Version': '2022-11-28', ...(before ? { 'If-None-Match': before.mark } : {}) });
+      [reply, said] = await this.asked(API + path, headers, time, (one) => (accept.endsWith('.sha') ? one.text() : one.json()));
     } catch {
       throw new Sorry(504, 'slow');
     }
@@ -35,12 +58,7 @@ export class GitHub {
     if (reply.status === 401) throw new Sorry(503, 'token');
     if (reply.status === 403 || reply.status === 429) throw new Sorry(503, 'busy');
     if (!reply.ok) throw new Sorry(502, 'github');
-    let said;
-    try {
-      said = accept.endsWith('.sha') ? (await reply.text()).trim() : await reply.json();
-    } catch {
-      throw new Sorry(504, 'slow');
-    }
+    if (typeof said === 'string') said = said.trim();
     const mark = reply.headers.get('etag');
     if (mark && !path.includes('/git/trees/')) {
       this.seen.delete(key);
@@ -102,10 +120,10 @@ export class GitHub {
         if (this.now() > until) { lost.push(path); continue; }
         for (let go = 0; go < 2; go += 1) {
           try {
-            const reply = await this.ask(`${RAW}/${owner}/${name}/${commit}/${encoded(path)}`, { headers: this.headers(), signal: AbortSignal.timeout(this.time / 3) });
+            const [reply, held] = await this.asked(`${RAW}/${owner}/${name}/${commit}/${encoded(path)}`, this.headers(), this.time / 3, (one) => one.arrayBuffer());
             if (reply.status === 429 || reply.status === 403) throw new Sorry(503, 'busy');
             if (reply.ok) {
-              const body = new Uint8Array(await reply.arrayBuffer());
+              const body = new Uint8Array(held);
               bytes += body.length;
               if (body.length <= this.limits.one * 2 && bytes <= this.limits.all * 2) out.push([path, body]); else lost.push(path);
               break;
