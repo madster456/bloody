@@ -377,6 +377,7 @@ priv fn push_component(mut out: std.bytes.Bytes, mut st: Pre, opts: Options, id:
             wrong = if own { "`${call.name}`, a component of the project's own." } else { "`${call.label}`, which the project makes with code of its own." }
         }
         if !opts.untrusted || !own || call.body.trim().len() == 0 { push_on_line(mut out, bloody.problem(wrong), line) }
+        if own && opts.untrusted && call.title.len() > 0 && call.body.trim().len() > 0 { push_on_line(mut out, "<p><strong>${call.title}</strong></p>\n", line) }
         if own { push_on_line(mut out, call.body, line) }
         return
     }

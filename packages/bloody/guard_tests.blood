@@ -70,8 +70,8 @@ priv fn by_others(src: str) -> str { bloody.markdown.render(src, bloody.markdown
 test "what a page by others lacks is said to its readers" {
     let away = by_others("::price-table[Pro]{plan=x}\n\nEnd.\n")
     assert away.contains("<p><em>Not shown here: <code>price-table</code>, a component of the project's own.</em></p>") && away.contains("<p>End.</p>")
-    let kept = by_others(":::price-table{plan=pro}\nInside **bold**\n:::\n\na :badge[New] b\n\n:::other\nlast\n")
-    for want in ["<p>Inside <strong>bold</strong></p>", ":badge[New]", "<p>last</p>"] { assert kept.contains(want) }
+    let kept = by_others(":::price-table{plan=pro}\nInside **bold**\n:::\n\na :badge[New] b\n\n:::other[A *title*]\nlast\n")
+    for want in ["<p>Inside <strong>bold</strong></p>", ":badge[New]", "<p><strong>A <em>title</em></strong></p>", "<p>last</p>"] { assert kept.contains(want) }
     for bad in ["bd-problem", "Not shown", "never closed", "so make it"] { assert !kept.contains(bad) }
     assert !by_others("::<script>x</script>\n\n:::a\"b<i>\n:::\n").contains("<script")
 }
