@@ -3,11 +3,11 @@
 # what `hosting vercel` prints with what site/hosting/vercel.json adds, and the function that is the MCP
 # server and the search for programs. Publishes nothing.
 #
-#   scripts/stress.sh && scripts/migrate.sh
+#   scripts/stress.sh && scripts/migrate.sh && scripts/repos.sh
 #   blood build site.main --release -o /tmp/docs && cd site && /tmp/docs build && cd ..
 #   scripts/site-hosting.sh /tmp/docs [FOLDER]     FOLDER is the built site (default: site/out)
 #
-# The function behind the tools, which is in site/functions/api, is copied beside it. Both belong to one
+# The functions in site/functions/api, behind the tools and the docs of repositories, are copied beside it. All belong to one
 # release: a site whose pages name an MCP server needs the function, and the function needs files of that build.
 set -euo pipefail
 
@@ -17,6 +17,7 @@ program="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 out="$(cd "${2:-site/out}" && pwd)"
 [[ -f "$out/assets/docs-server.json" ]] || { echo "site-hosting: $out is no built site, or one without serve.online" >&2; exit 1; }
 [[ -s "$out/migrate/engine.wasm" ]] || { echo "site-hosting: $out has no migrate/engine.wasm, so /tools/migrate would only say how to get it. Run scripts/migrate.sh, build the site again, and then this" >&2; exit 1; }
+[[ -s site/functions/api/_repo/engine.wasm ]] || { echo "site-hosting: there is no engine for the docs of repositories. Run scripts/repos.sh, and then this" >&2; exit 1; }
 
 rules="$(cd site && "$program" hosting vercel 2>/dev/null)"
 RULES="$rules" python3 - site/hosting/vercel.json "$out/vercel.json" <<'PY'

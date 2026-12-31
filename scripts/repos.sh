@@ -3,7 +3,7 @@
 #
 #   scripts/repos.sh
 #
-# Needs Blood, and Clang and wasm-ld 18 or newer. The site builds without it; the addresses under /github.com then say so.
+# Needs Blood, and Clang and wasm-ld 18 or newer. The site builds without it, and scripts/site-hosting.sh asks for it.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
