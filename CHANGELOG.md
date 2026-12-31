@@ -5,7 +5,25 @@ its release until you move it to another one.
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- [Docs for any repository](https://bloodydocs.com/repos): put `bloodydocs.com/` before the address of a public repository on GitHub and
+  read its docs as a site, such as `bloodydocs.com/github.com/orhun/batatui`. A repository with docs for Bloody keeps its colors, its logo
+  and its menu, those of nine other tools keep their sidebar, and any other is shown with its README and its folder of docs.
+- For programs that show pages by people they do not know: `Site.guarded` in Blood renders a site without what could act in it, such as
+  scripts, forms, and styles outside of the text. `bloody.html.clean` does so for a piece of HTML, `bloody.html.clean_svg` for a
+  drawing, and `bloody.settings.make_guarded` for a `bloody.json` with its pages.
+- `migrate.Options.online` lets links and pictures lead to where a project is online, in place of copies, and `migrate.Options.readme` makes
+  the README the first page where the docs have none.
+
+### Fixed
+
+- An apostrophe in a list at the top of a page, such as `keywords: [the team's work, notes]`, no longer stops the build.
+- A build no longer breaks off at a type in `:::fields` that has letters outside of English, at a relation in an `erDiagram` that ends in
+  one, or at one in the braces of a component that AsciiDoc calls.
+- `bloody migrate` no longer breaks off at brackets, tags, scripts or drawings that are never closed, or at a `%` before other letters. In
+  pages of GitBook, `{% … %}` in code stays as it is written.
+- `bloody migrate` calls a page without a title `Changelog` when its file is `CHANGELOG.md`.
 
 ## 0.3.3 - 2026-12-30
 
