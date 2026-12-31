@@ -16,6 +16,7 @@ its release until you move it to another one.
   drawing, and `bloody.settings.make_guarded` for a `bloody.json` with its pages.
 - `migrate.Options.online` lets links and pictures lead to where a project is online, in place of copies, and `migrate.Options.readme` makes
   the README the first page where the docs have none.
+- `Server.begin` answers where readers of the docs begin: at the first page in the sidebar when the first page of all is a front page.
 
 ### Fixed
 
