@@ -1,0 +1,74 @@
+/// Settings by people you do not know.
+namespace bloody.settings
+
+/// The site that `files` describe, the first of which is the settings file, for a program that shows sites by
+/// people it does not know: what is wrong with a setting is no reason not to have the site, and nothing in it
+/// can act on a page. See `bloody.Site.guarded`. `dress` has the last word on the theme's options, such as to add
+/// a piece of the interface. There are `problems` only where the file is no JSON.
+pub fn make_guarded(files: Vec<bloody.File>, dress: fn(bloody.ui.Options) -> bloody.ui.Options) -> bloody.Made {
+    let made = bloody.Made { site: bloody.Site { theme: bloody.ui.theme() } }
+    if files.len() == 0 { return made }
+    let file = files[0]
+    let root = try { read_tree(file.path, file.text)? } catch {
+        e => {
+            made.problems.push(e)
+            return made
+        }
+    }
+    let site = site_of(root, files)
+    site.theme = bloody.ui.with(dress(safe_theme(theme_of(value_at(root, "theme")))))
+    made.site = site.guarded()
+    made
+}
+
+/// `options` without what could write other rules into the stylesheet than its own.
+priv fn safe_theme(options: bloody.ui.Options) -> bloody.ui.Options {
+    let out = bloody.ui.Options { ..options.clone() }
+    if !bloody.is_plain_css(out.accent) { out.accent = "" }
+    if !bloody.is_plain_css(out.accent_fill) { out.accent_fill = "" }
+    out.sans = safe_face(out.sans)
+    out.mono = safe_face(out.mono)
+    out
+}
+
+/// The typeface with its name and its file, when they are plain ones. What stands in for it is made of rules, and
+/// only the framework's own are kept.
+priv fn safe_face(face: bloody.ui.Face) -> bloody.ui.Face {
+    let file = if is_plain(face.file, "/._-") && face.file.starts_with("/") && !face.file.starts_with("//") && !face.file.contains("..") { face.file.clone() } else { "" }
+    if face.name.len() == 0 || !is_plain(face.name, " -") || (file.len() == 0 && face.file.len() > 0) { return bloody.ui.Face {} }
+    if face.name == "Geist" { return bloody.ui.Face.geist(file) }
+    if face.name == "Geist Mono" { return bloody.ui.Face.geist_mono(file) }
+    bloody.ui.Face { name: face.name.clone(), file, stand_in: "" }
+}
+
+/// Whether `text` has only letters, digits and signs of `more`.
+priv fn is_plain(text: str, more: str) -> bool {
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') { continue }
+        let known = false
+        for j in 0..more.len() { known = known || more.byte(j) == c }
+        if !known { return false }
+    }
+    true
+}
+
+priv fn as_it_is(options: bloody.ui.Options) -> bloody.ui.Options { options.clone() }
+
+priv fn guarded_of(json: str) -> bloody.Made { make_guarded([bloody.File { path: "bloody.json", text: json.clone() }], as_it_is) }
+
+test "settings by a stranger are taken as far as they go" {
+    let made = guarded_of("{ \"title\": \"Name\", \"nothing\": 1, \"links\": 3, \"logo\": \"gone.svg\", \"root\": \"/docs\", \"head\": \"<script>x</script>\", \"theme\": { \"radius\": \"square\", \"accent\": \"light-dark(#a00, #f44)\" } }")
+    assert made.problems.len() == 0
+    assert made.site.title == "Name" && made.site.root == "/docs" && made.site.untrusted && made.site.head == ""
+    assert made.site.stylesheet().contains("light-dark(#a00, #f44)") || made.site.stylesheet().contains("light-dark(#a00,#f44)")
+    assert guarded_of("not json").problems.len() == 1
+}
+
+test "a theme by a stranger writes no rules" {
+    for own in ["\"accent\": \"red } body { display: none\"", "\"accentFill\": \"url(//x.example)\"", "\"sans\": { \"name\": \"x\\\"; } body { display: none\" }", "\"sans\": { \"name\": \"X\", \"file\": \"//x.example/a.woff2\" }", "\"mono\": { \"name\": \"X\", \"file\": \"/a.woff2\", \"standIn\": \"body { display: none /* x.example */ }\" }", "\"sans\": { \"name\": \"X\", \"file\": \"/a\\\") } body { display: none\" }"] {
+        let css = guarded_of("{ \"theme\": { $own } }").site.theme.style
+        assert !css.contains("body { display: none") && !css.contains("x.example")
+    }
+    assert guarded_of("{ \"theme\": { \"sans\": { \"name\": \"Allo Text\", \"file\": \"/fonts/allo.woff2\" } } }").site.theme.style.contains("/fonts/allo.woff2")
+}
