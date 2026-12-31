@@ -1,11 +1,20 @@
 namespace site
 
-test "the page about repositories says where they are read" {
+test "the page about repositories is a search, and complete before its list is loaded" {
     let own = site.site()
     let r = route_of("/repos")
     assert r.title.len() <= 60 && r.description.len() > 80 && r.description.len() <= 165
     let html = repos_page(own, no_pages())
-    assert html.contains("data-repos=\"/github.com/\"") && html.contains("href=\"https://bloodydocs.com/github.com/orhun/batatui\"")
-    assert html.contains("href=\"/docs/your-repository\"") && !html.contains("name=\"")
-    assert repos_told(own, no_pages()).contains("bloodydocs.com/github.com/owner/name")
+    assert html.contains("data-repos=\"/github.com/\"") && html.contains("data-list=\"/repos/list.json\"") && html.contains("role=\"search\"")
+    assert !html.contains(" name=\"") && REPOS_COUNT > REPOS_FIRST.len()
+    for (name, _, _) in REPOS_FIRST { assert html.contains("href=\"https://bloodydocs.com/github.com/$name\"") }
+    let told = repos_told(own, no_pages())
+    assert told.contains("bloodydocs.com/github.com/owner/name") && told.contains("- [${REPOS_FIRST[0].0}](https://bloodydocs.com/github.com/")
+}
+
+test "what a repository says of itself is text on the page about repositories" {
+    let out = std.bytes.Bytes.new()
+    push_repo(mut out, 0, "o/n", 3, "<img src=x onerror=alert(1)>")
+    let row = out.to_str() ?? ""
+    assert row.contains("&lt;img") && !row.contains("<img") && row.contains("<span>o/</span>n</span>")
 }
