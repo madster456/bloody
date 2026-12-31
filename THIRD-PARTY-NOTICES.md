@@ -30,10 +30,18 @@ Copyright 2026 The Geist Project Authors. SIL Open Font License 1.1, in
 
 The words in `site/logo/word.blood`, and in the pictures made from them, are set in Geist and kept as outlines.
 
-`site/public/fonts` has both fonts, unchanged. They are for bloodydocs.com. A site made with `new.blood` has no font files.
+`site/public/fonts` has both, unchanged. They are for bloodydocs.com. A site made with `new.blood` has no font files.
 
 `packages/bloody/card_letters.blood` has 397 letters of Geist at the weight 500, for the pictures in link previews of sites that name no
 typeface. They are in every program made with Bloody, as outlines in a form of their own.
+
+### Redaction 50
+
+Copyright 2019 The Redaction Project Authors. SIL Open Font License 1.1, in
+[`site/public/fonts/Redaction50-OFL.txt`](site/public/fonts/Redaction50-OFL.txt). <https://github.com/jeremymickel/Redaction>
+
+`site/public/fonts/Redaction50.woff2` is the Latin part of the regular weight, as Fontsource has it, unchanged. It is for the headline
+of bloodydocs.com. The name in `site/logo/cells.blood`, and in the pictures `name.png` and `name-small.png`, is set in the bold weight.
 
 ## Fetched when you build
 
