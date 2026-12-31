@@ -175,4 +175,13 @@ test "tiles stay dark on a light page" {
     // The theme's colors are pairs, and `color-scheme` picks one of each.
     assert bloody.ui.TOKENS.contains("light-dark(")
     assert HOME_STYLE.contains("color-scheme: dark")
+    // Each square of the headline's typeface is a whole number of pixels.
+    let sizes: u64 = 0
+    for rule in HOME_STYLE.split("}") {
+        if !rule.contains(".bd-h h1 {") { continue }
+        let size = rule[bloody.html.find_or_end(rule, "font-size: ", 0) + 11..]
+        assert (size[..bloody.html.find_or_end(size, "px", 0)].parse_u64() ?? 1) % 20 == 0
+        sizes += 1
+    }
+    assert sizes == 4
 }
