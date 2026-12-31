@@ -1,0 +1,503 @@
+/// Cleans HTML by people you do not know, so that a page can show it. What forms text stays; what runs,
+/// asks for something, or lies over the page goes. Nothing is let through as it was written: every tag is
+/// read and written again, with the attributes that are known to be harmless.
+namespace bloody.html
+
+/// `s` without anything that could act in a reader's name or change the page around it: scripts, styles,
+/// forms, frames, handlers such as `onclick`, addresses such as `javascript:`, and classes and anchors
+/// that belong to the theme. Tags that are left open are closed, and those that close nothing are left
+/// out. Text stays, and so do the marks that the renderer puts in for components.
+pub fn clean(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len() + 16)
+    let open: Vec<str> = []
+    let at: u64 = 0
+    while at < s.len() {
+        let lt = find_or_end(s, "<", at)
+        out.push_str(s[at..lt])
+        if lt >= s.len() { break }
+        at = clean_tag(mut out, mut open, s, lt)
+    }
+    close_to(mut out, mut open, 0)
+    out.into_str() ?? ""
+}
+
+/// `url`, or empty when it is an address that runs something, such as `javascript:`, and none of a page, a
+/// mail or a phone.
+pub fn harmless(url: str) -> str { address(escape(url), false) }
+
+/// How a mark for a component starts. What it holds is closed before the mark that ends it, so that
+/// nothing in a component closes what is around it.
+priv const MARK: str = "<!--bd:"
+
+/// What becomes of an element.
+@derive(Copy, Eq)
+priv enum Fate {
+    /// It stays, and what is in it.
+    Kept
+    /// It stays, and holds nothing.
+    Alone
+    /// What is in it stays.
+    Opened
+    /// It goes with what is in it.
+    Gone
+}
+
+priv fn fate_of(name: str) -> Fate {
+    match name {
+        "a" | "abbr" | "article" | "aside" | "audio" | "b" | "bdi" | "bdo" | "big" | "blockquote" | "caption" | "center" | "cite" | "code" | "colgroup" | "data" | "dd" | "del" | "details" | "dfn" | "div" | "dl" | "dt" | "em" | "figcaption" | "figure" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "i" | "ins" | "kbd" | "li" | "mark" | "ol" | "p" | "picture" | "pre" | "q" | "rp" | "rt" | "ruby" | "s" | "samp" | "section" | "small" | "span" | "strike" | "strong" | "sub" | "summary" | "sup" | "table" | "tbody" | "td" | "tfoot" | "th" | "thead" | "time" | "tr" | "tt" | "u" | "ul" | "var" | "video" => .Kept
+        "br" | "col" | "hr" | "img" | "input" | "source" | "wbr" => .Alone
+        "applet" | "canvas" | "iframe" | "math" | "noembed" | "noframes" | "noscript" | "object" | "plaintext" | "script" | "select" | "style" | "svg" | "template" | "textarea" | "title" | "xmp" => .Gone
+        _ => .Opened
+    }
+}
+
+/// An attribute as it is written, without the marks around its value.
+priv struct Written {
+    name: str
+    value: str
+}
+
+/// Writes what becomes of the tag or the comment at `lt`. Answers where it ends.
+priv fn clean_tag(mut out: std.bytes.Bytes, mut open: Vec<str>, s: str, lt: u64) -> u64 {
+    let len = s.len()
+    if starts_at(s, lt, "<!--") {
+        let end = std.num.min(find_or_end(s, "-->", lt + 2) + 3, len)
+        if is_mark(s, lt, end) { keep_mark(mut out, mut open, s[lt..end].clone()) }
+        return end
+    }
+    if starts_at(s, lt, "<!") || starts_at(s, lt, "<?") { return std.num.min(find_or_end(s, ">", lt) + 1, len) }
+    let closes = starts_at(s, lt, "</")
+    let from = if closes { lt + 2 } else { lt + 1 }
+    if from >= len || !is_letter(s.byte(from)) {
+        out.push_str("&lt;")
+        return lt + 1
+    }
+    let to = from
+    while to < len && !ends_name(s.byte(to)) { to += 1 }
+    let name = lower(s[from..to])
+    let attrs: Vec<Written> = []
+    let end = read_attrs(s, to, mut attrs)
+    // A tag that never ends is text.
+    if end == 0 {
+        out.push_str("&lt;")
+        return lt + 1
+    }
+    let fate = fate_of(name)
+    if closes {
+        if fate == .Kept {
+            let at = place_of_open(open, name)
+            if at < open.len() { close_to(mut out, mut open, at) }
+        }
+        return end
+    }
+    if name == "iframe" {
+        push_film(mut out, attrs)
+        return end_of(s, end, name)
+    }
+    if fate == .Gone { return end_of(s, end, name) }
+    if fate == .Opened { return end }
+    while open.len() > 0 && is_ended_by(open[open.len() - 1], name) { close_to(mut out, mut open, open.len() - 1) }
+    if name == "a" {
+        let at = place_of_open(open, name)
+        if at < open.len() { close_to(mut out, mut open, at) }
+    }
+    if name == "input" {
+        push_box(mut out, attrs)
+        return end
+    }
+    out.push_byte('<')
+    out.push_str(name)
+    push_attrs(mut out, name, attrs)
+    out.push_byte('>')
+    if fate == .Kept { open.push(name) }
+    end
+}
+
+/// Whether the comment from `at` to `end` is one of the renderer's marks: `<!--bd:o:12-->`.
+priv fn is_mark(s: str, at: u64, end: u64) -> bool {
+    if !starts_at(s, at, MARK) || end < at + MARK.len() + 6 || !starts_at(s, end - 3, "-->") { return false }
+    let kind = s.byte(at + MARK.len())
+    if !(kind == 'o' || kind == 'c' || kind == 'l') || s.byte(at + MARK.len() + 1) != ':' { return false }
+    for i in at + MARK.len() + 2..end - 3 {
+        if !is_digit(s.byte(i)) { return false }
+    }
+    true
+}
+
+/// Writes `mark`. What was opened after the start of a component is closed before its end.
+priv fn keep_mark(mut out: std.bytes.Bytes, mut open: Vec<str>, mark: str) {
+    let kind = mark.byte(MARK.len())
+    if kind == 'c' {
+        let start = "${MARK}o${mark[MARK.len() + 1..]}"
+        let at = open.len()
+        while at > 0 && open[at - 1] != start { at -= 1 }
+        if at > 0 {
+            close_to(mut out, mut open, at)
+            open.truncate(at - 1)
+        }
+    }
+    out.push_str(mark)
+    if kind == 'o' { open.push(mark.clone()) }
+}
+
+/// Where the innermost open element called `name` is, or how many are open when there is none inside the
+/// component that is being read.
+priv fn place_of_open(open: Vec<str>, name: str) -> u64 {
+    let at = open.len()
+    while at > 0 {
+        at -= 1
+        if open[at] == name { return at }
+        if open[at].starts_with("<") { break }
+    }
+    open.len()
+}
+
+/// Closes what is open until only `n` are.
+priv fn close_to(mut out: std.bytes.Bytes, mut open: Vec<str>, n: u64) {
+    while open.len() > n {
+        let last = open.len() - 1
+        if !open[last].starts_with("<") {
+            out.push_str("</")
+            out.push_str(open[last])
+            out.push_byte('>')
+        }
+        open.truncate(last)
+    }
+}
+
+/// Whether the start of `name` ends `open`, as in HTML that leaves the end tags out.
+priv fn is_ended_by(open: str, name: str) -> bool {
+    match open {
+        "p" => match name {
+            "article" | "aside" | "blockquote" | "center" | "details" | "div" | "dl" | "figcaption" | "figure" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "hr" | "li" | "dt" | "dd" | "ol" | "p" | "pre" | "section" | "summary" | "table" | "td" | "th" | "tr" | "ul" => true
+            _ => false
+        }
+        "li" => name == "li"
+        "dt" | "dd" => name == "dt" || name == "dd"
+        "td" | "th" => name == "td" || name == "th" || name == "tr" || is_table_part(name)
+        "tr" => name == "tr" || is_table_part(name)
+        "caption" | "colgroup" => name == "tr" || is_table_part(name)
+        "tbody" | "tfoot" | "thead" => is_table_part(name)
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => match name { "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => true, _ => false }
+        _ => false
+    }
+}
+
+priv fn is_table_part(name: str) -> bool { name == "tbody" || name == "tfoot" || name == "thead" }
+
+/// Where the element `name` ends whose start tag ends at `from`. One that is never closed ends there.
+priv fn end_of(s: str, from: u64, name: str) -> u64 {
+    let at = from
+    while true {
+        at = find_or_end(s, "</", at)
+        if at >= s.len() { return from }
+        let to = at + 2 + name.len()
+        if to < s.len() && lower(s[at + 2..to]) == name && ends_name(s.byte(to)) { return std.num.min(find_or_end(s, ">", to) + 1, s.len()) }
+        at += 2
+    }
+    from
+}
+
+/// Reads the attributes from `at` to the end of the tag, the first of each name. Answers where the tag
+/// ends, or 0 when it does not.
+priv fn read_attrs(s: str, from: u64, mut attrs: Vec<Written>) -> u64 {
+    let len = s.len()
+    let at = from
+    while true {
+        while at < len && (is_blank(s.byte(at)) || s.byte(at) == '/') { at += 1 }
+        if at >= len { return 0 }
+        if s.byte(at) == '>' { return at + 1 }
+        let start = at
+        // An equals sign that starts a name is part of it.
+        at += 1
+        while at < len && !ends_name(s.byte(at)) && s.byte(at) != '=' { at += 1 }
+        let one = Written { name: lower(s[start..std.num.min(at, len)]), value: "" }
+        let next = at
+        while next < len && is_blank(s.byte(next)) { next += 1 }
+        if next < len && s.byte(next) == '=' {
+            at = next + 1
+            while at < len && is_blank(s.byte(at)) { at += 1 }
+            if at >= len { return 0 }
+            let quote = s.byte(at)
+            if quote == '"' || quote == '\'' {
+                let close = at + 1
+                while close < len && s.byte(close) != quote { close += 1 }
+                if close >= len { return 0 }
+                one.value = s[at + 1..close].clone()
+                at = close + 1
+            } else {
+                let begins = at
+                while at < len && !is_blank(s.byte(at)) && s.byte(at) != '>' { at += 1 }
+                one.value = s[begins..at].clone()
+            }
+        }
+        let known = false
+        for other in attrs { known = known || other.name == one.name }
+        if !known { attrs.push(one) }
+    }
+    0
+}
+
+/// Writes those of `attrs` that the element `name` keeps. The anchor of a heading comes first, where the
+/// renderer looks for it.
+priv fn push_attrs(mut out: std.bytes.Bytes, name: str, attrs: Vec<Written>) {
+    let heading = name.len() == 2 && name.byte(0) == 'h' && is_digit(name.byte(1))
+    if heading { for one in attrs { if one.name == "id" { push_attr(mut out, "id", anchor(one.value)) } } }
+    for one in attrs {
+        let value = one.value
+        match one.name {
+            "id" => { if !heading { push_attr(mut out, "id", anchor(value)) } }
+            "class" => push_attr(mut out, "class", classes(value))
+            "style" => push_attr(mut out, "style", looks(value))
+            "align" | "aria-label" | "dir" | "lang" | "title" | "valign" => push_attr(mut out, one.name, value)
+            "alt" => { if name == "img" { push_flat(mut out, "alt", value) } }
+            "href" => { if name == "a" { push_attr(mut out, "href", escape(address(value, false))) } }
+            "name" => { if name == "a" { push_attr(mut out, "name", anchor(value)) } }
+            "src" => { if shows_file(name) { push_attr(mut out, "src", escape(address(value, true))) } }
+            "poster" => { if name == "video" { push_attr(mut out, "poster", escape(address(value, true))) } }
+            "srcset" => { if name == "img" || name == "source" { push_attr(mut out, "srcset", escape(address_list(value))) } }
+            "media" | "sizes" | "type" => { if name == "source" || (name == "ol" && one.name == "type") { push_attr(mut out, one.name, value) } }
+            "height" | "width" => { if name == "img" || name == "video" || name == "source" || name == "table" || name == "td" || name == "th" || name == "col" { push_attr(mut out, one.name, value) } }
+            "loading" => { if name == "img" { push_attr(mut out, "loading", value) } }
+            "colspan" | "rowspan" | "scope" => { if name == "td" || name == "th" { push_attr(mut out, one.name, value) } }
+            "span" => { if name == "col" || name == "colgroup" { push_attr(mut out, "span", value) } }
+            "start" => { if name == "ol" { push_attr(mut out, "start", value) } }
+            "reversed" => { if name == "ol" { out.push_str(" reversed") } }
+            "value" => { if name == "li" || name == "data" { push_attr(mut out, "value", value) } }
+            "datetime" => { if name == "time" || name == "del" || name == "ins" { push_attr(mut out, "datetime", value) } }
+            "open" => { if name == "details" { out.push_str(" open") } }
+            "tabindex" => { if name == "pre" { out.push_str(" tabindex=\"0\"") } }
+            "controls" | "loop" | "muted" => {
+                if name == "video" || name == "audio" {
+                    out.push_byte(' ')
+                    out.push_str(one.name)
+                }
+            }
+            "preload" => { if name == "video" || name == "audio" { push_attr(mut out, "preload", value) } }
+            _ => ()
+        }
+    }
+}
+
+priv fn shows_file(name: str) -> bool { name == "img" || name == "video" || name == "audio" || name == "source" }
+
+/// Writes an attribute that has a value. `value` is as it stands in HTML, so its `&` are left alone.
+priv fn push_attr(mut out: std.bytes.Bytes, name: str, value: str) {
+    if value.len() > 0 { push_flat(mut out, name, value) }
+}
+
+priv fn push_flat(mut out: std.bytes.Bytes, name: str, value: str) {
+    out.push_byte(' ')
+    out.push_str(name)
+    out.push_str("=\"")
+    for i in 0..value.len() {
+        let c = value.byte(i)
+        if c == '"' { out.push_str("&quot;") } else if c == '<' { out.push_str("&lt;") } else if c == '>' { out.push_str("&gt;") } else { out.push_byte(c) }
+    }
+    out.push_byte('"')
+}
+
+/// Writes the box of a task in a list, which is the one field that stays. It cannot be ticked.
+priv fn push_box(mut out: std.bytes.Bytes, attrs: Vec<Written>) {
+    let ticked = false
+    for one in attrs {
+        if one.name == "type" && lower(one.value) != "checkbox" { return }
+        if one.name == "checked" { ticked = true }
+    }
+    let typed = false
+    for one in attrs { typed = typed || one.name == "type" }
+    if typed { out.push_str(if ticked { "<input type=\"checkbox\" disabled checked>" } else { "<input type=\"checkbox\" disabled>" }) }
+}
+
+/// Where the films are that a frame may show.
+priv const FILMS: [str; 2] = ["https://www.youtube-nocookie.com/embed/", "https://player.vimeo.com/video/"]
+
+/// Writes a frame that shows a film, and no other.
+priv fn push_film(mut out: std.bytes.Bytes, attrs: Vec<Written>) {
+    let src = ""
+    for one in attrs { if one.name == "src" { src = address(one.value, true) } }
+    let known = false
+    for start in FILMS { known = known || src.starts_with(start) }
+    if !known { return }
+    out.push_str("<iframe")
+    push_attr(mut out, "src", escape(src))
+    for one in attrs { if one.name == "title" || one.name == "width" || one.name == "height" { push_attr(mut out, one.name, one.value) } }
+    out.push_str(" loading=\"lazy\" allowfullscreen></iframe>")
+}
+
+/// The anchor `value`, or empty when it is one that the page around the text has.
+priv fn anchor(value: str) -> str {
+    let small = lower(value)
+    if small.starts_with("bd-") || small.starts_with("bd:") || small == "content" || small == "top" { return "" }
+    for i in 0..value.len() {
+        if is_blank(value.byte(i)) { return "" }
+    }
+    value.clone()
+}
+
+/// The classes in `value` that say nothing to the theme, and those of the theme that text is written with.
+priv fn classes(value: str) -> str {
+    let kept: Vec<str> = []
+    for word in words_of(value) {
+        if word.contains("&") { continue }
+        if word.starts_with("bd-") && !word.starts_with("bd-as-") && !is_text_class(word) { continue }
+        kept.push(word.clone())
+    }
+    let out = ""
+    for word in kept {
+        if out.len() > 0 { out.push(" ") }
+        out.push(word)
+    }
+    out
+}
+
+/// Whether the renderer of AsciiDoc writes `name` on what a page says.
+priv fn is_text_class(name: str) -> bool {
+    match name {
+        "bd-abstract" | "bd-aside" | "bd-bare" | "bd-block-title" | "bd-btn" | "bd-callout" | "bd-callouts" | "bd-caption" | "bd-conum" | "bd-example" | "bd-figure" | "bd-formatted" | "bd-hl" | "bd-horizontal" | "bd-image" | "bd-inline-code" | "bd-line" | "bd-lined" | "bd-literal" | "bd-math" | "bd-menu-path" | "bd-qanda" | "bd-question" | "bd-quote" | "bd-start" | "bd-term" | "bd-verse" => true
+        _ => false
+    }
+}
+
+/// The declarations in `value` that set a size or the sign of a list.
+priv fn looks(value: str) -> str {
+    let out = ""
+    for part in value.split(";") {
+        let colon = part.find(":") ?? part.len()
+        if colon >= part.len() { continue }
+        let name = lower(part[0..colon].trim())
+        let word = lower(part[colon + 1..].trim())
+        let known = match name {
+            "--bd-term" | "break-after" | "height" | "list-style" | "list-style-type" | "text-align" | "vertical-align" | "width" => true
+            "display" => word == "inline-block"
+            _ => false
+        }
+        if !known || word.len() == 0 { continue }
+        let plain = true
+        for i in 0..word.len() {
+            let c = word.byte(i)
+            plain = plain && ((c >= 'a' && c <= 'z') || is_digit(c) || c == '.' || c == '%' || c == '-')
+        }
+        if !plain { continue }
+        if out.len() > 0 { out.push("; ") }
+        out.push("$name: $word")
+    }
+    out
+}
+
+/// The address that `value`, as it stands in HTML, says, or empty when it is one that a page by someone else
+/// may not have. `file` says that it is of a picture or a film, which may be written out in the address.
+priv fn address(value: str, file: bool) -> str {
+    let out = std.bytes.Bytes.with_capacity(value.len())
+    let said = decode(value)
+    // Browsers pass over these, wherever they stand.
+    for i in 0..said.len() {
+        let c = said.byte(i)
+        if c >= 32 && c != 127 { out.push_byte(c) }
+    }
+    let url = (out.to_str() ?? "").trim()
+    let to: u64 = 0
+    while to < url.len() && url.byte(to) != ':' && url.byte(to) != '/' && url.byte(to) != '?' && url.byte(to) != '#' { to += 1 }
+    if to >= url.len() || url.byte(to) != ':' { return url }
+    let scheme = lower(url[0..to])
+    if scheme == "http" || scheme == "https" { return url }
+    if file {
+        for kind in ["png", "gif", "jpeg", "webp", "avif", "svg+xml"] {
+            if scheme == "data" && lower(url[0..std.num.min(url.len(), 11 + kind.len())]) == "data:image/$kind" { return url }
+        }
+        return ""
+    }
+    if scheme == "mailto" || scheme == "tel" { url } else { "" }
+}
+
+/// The value of `srcset`, when each address in it may be there.
+priv fn address_list(value: str) -> str {
+    let out = ""
+    for part in value.split(",") {
+        let words = words_of(part)
+        if words.len() == 0 { continue }
+        let url = address(words[0], false)
+        if url.len() == 0 || url.starts_with("mailto:") || url.starts_with("tel:") { return "" }
+        if out.len() > 0 { out.push(", ") }
+        out.push(url)
+        if words.len() > 1 { out.push(" ${words[1]}") }
+    }
+    out
+}
+
+/// `s` with its characters by number read, and the five names that HTML is escaped with. Any other name is
+/// left as it is: written again, its `&` is escaped, and it says itself.
+priv fn decode(s: str) -> str {
+    if !s.contains("&") { return s.clone() }
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    let at: u64 = 0
+    while at < s.len() {
+        if !starts_at(s, at, "&#") {
+            let next = if s.byte(at) == '&' { find_or_end(s, "&", at + 1) } else { find_or_end(s, "&", at) }
+            let part = s[at..next].clone()
+            out.push_str(unescape(part.replace("&apos;", "'")))
+            at = next
+            continue
+        }
+        let hex = at + 2 < s.len() && (s.byte(at + 2) == 'x' || s.byte(at + 2) == 'X')
+        let from = if hex { at + 3 } else { at + 2 }
+        let to = from
+        let n: u64 = 0
+        while to < s.len() {
+            let c = s.byte(to)
+            let digit: u64 = if is_digit(c) { (c - '0').to_u64() } else if hex && c >= 'a' && c <= 'f' { (c - 'a').to_u64() + 10 } else if hex && c >= 'A' && c <= 'F' { (c - 'A').to_u64() + 10 } else { 99 }
+            if digit == 99 { break }
+            if n < 0x110000 { n = n * (if hex { 16 } else { 10 }) + digit }
+            to += 1
+        }
+        if to == from {
+            out.push_str("&#")
+            at += 2
+            continue
+        }
+        push_char(mut out, n)
+        at = if to < s.len() && s.byte(to) == ';' { to + 1 } else { to }
+    }
+    out.to_str() ?? ""
+}
+
+/// Appends the character `n` in UTF-8, or the sign for one that is none.
+priv fn push_char(mut out: std.bytes.Bytes, n: u64) {
+    let c = if n == 0 || n > 0x10FFFF || (n >= 0xD800 && n < 0xE000) { 0xFFFD } else { n }
+    if c < 0x80 {
+        out.push_byte(c.to_u8())
+    } else if c < 0x800 {
+        out.push_byte((0xC0 + c / 64).to_u8())
+        out.push_byte((0x80 + c % 64).to_u8())
+    } else if c < 0x10000 {
+        out.push_byte((0xE0 + c / 4096).to_u8())
+        out.push_byte((0x80 + c / 64 % 64).to_u8())
+        out.push_byte((0x80 + c % 64).to_u8())
+    } else {
+        out.push_byte((0xF0 + c / 262144).to_u8())
+        out.push_byte((0x80 + c / 4096 % 64).to_u8())
+        out.push_byte((0x80 + c / 64 % 64).to_u8())
+        out.push_byte((0x80 + c % 64).to_u8())
+    }
+}
+
+priv fn words_of(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while at < s.len() {
+        while at < s.len() && is_blank(s.byte(at)) { at += 1 }
+        let from = at
+        while at < s.len() && !is_blank(s.byte(at)) { at += 1 }
+        if at > from { out.push(s[from..at].clone()) }
+    }
+    out
+}
+
+priv fn is_letter(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
+
+priv fn is_digit(c: u8) -> bool { c >= '0' && c <= '9' }
+
+priv fn is_blank(c: u8) -> bool { c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == 12 }
+
+/// Whether `c` ends the name of a tag or an attribute.
+priv fn ends_name(c: u8) -> bool { is_blank(c) || c == '/' || c == '>' }
