@@ -199,6 +199,13 @@ priv fn first_file(given: Given, folder: str, names: str) -> str {
     ""
 }
 
+/// `name` in small letters when it is a long one in capitals, as `CHANGELOG` is. A short one may be a name: `FAQ`.
+priv fn without_shouting(name: str) -> str {
+    if name.len() < 6 { return name.clone() }
+    for i in 0..name.len() { if name.byte(i) >= 'a' && name.byte(i) <= 'z' { return name.clone() } }
+    bloody.html.lower(name)
+}
+
 /// Adds the page `file` with what its front matter says, and answers the place of that in the tree.
 priv fn add_page(mut p: Plan, given: Given, file: str, lang: str, url: str) -> u64 {
     let text = given.text(file) ?? ""
@@ -216,7 +223,7 @@ priv fn add_page(mut p: Plan, given: Given, file: str, lang: str, url: str) -> u
         let leaf = leaf_of(without_ending(file))
         let folder = leaf_of(folder_of(file))
         if one_of(bloody.html.lower(leaf), "index readme page") && folder.len() > 0 && !folder.starts_with("(") { leaf = folder }
-        page.title = bloody.html.title_case(without_number(leaf))
+        page.title = bloody.html.title_case(without_shouting(without_number(leaf)))
     }
     page.description = bloody.html.squash(text_at(p.tree, at, "description"))
     page.icon = text_at(p.tree, at, "icon")

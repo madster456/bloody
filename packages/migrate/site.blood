@@ -8,7 +8,8 @@ pub struct Options {
     /// Whether the settings have `redirects`. Otherwise they go to `public/_redirects`, which some hosts
     /// read.
     pub redirects: bool = true
-    /// Whether the README of a folder of Markdown is the first page, where its docs have none.
+    /// Whether the README of a folder of Markdown is the first page, where its docs have none. One without a title has
+    /// that of the site.
     pub readme: bool = false
     /// Where the files of the project can be seen, for a site that is shown beside the project and not in its
     /// place: links and pictures lead there, and nothing is copied.
@@ -106,6 +107,10 @@ pub fn site(given: Given, tool: Tool, root: str, options: Options) -> Made {
         .MkDocs => read_mkdocs(given, root)
         .GitBook => read_gitbook(given, root)
         .Other => read_folder(given, root, options.readme)
+    }
+    if options.readme && options.title.len() > 0 {
+        // A README often starts with a picture, and is about the project whose name it lacks.
+        for page in mut p.pages { if page.url == "/" && page.title == "Readme" { page.title = options.title.clone() } }
     }
     place_pages(mut p)
     let files: Vec<bloody.File> = []
