@@ -1,0 +1,117 @@
+/// What the function calls. It hands over the files of a repository one by one, has them made into a site, and asks
+/// for one address after another. Texts are UTF-8, and an answer waits in the handle until `repos_read` copies it.
+namespace repos
+
+/// A repository, and the site of it.
+priv struct Shelf {
+    repo: Repo = Repo {}
+    files: Vec<bloody.File> = []
+    /// Files that are there and were not read.
+    others: Vec<str> = []
+    /// Once `repos_make` has made it.
+    docs: Docs = Docs {}
+    out: Vec<u8> = []
+}
+
+@export("repos_open")
+pub fn repos_open() -> u64 { std.hot.box_new<Shelf>(Shelf {}) }
+
+/// Says something about the repository: see the fields of `Repo` for the names.
+@export("repos_about")
+pub fn repos_about(handle: u64, name: [u8], value: [u8]) {
+    let .Some(s) = std.hot.try_box_take<Shelf>(handle) else { return }
+    defer { std.hot.box_put<Shelf>(handle, move s) }
+    let text = said(value)
+    match said(name) {
+        "owner" => { s.repo.owner = text }
+        "name" => { s.repo.name = text }
+        "about" => { s.repo.about = text }
+        "commit" => { s.repo.commit = text }
+        "root" => { s.repo.root = text }
+        _ => {}
+    }
+}
+
+/// Adds a file with its text.
+@export("repos_text")
+pub fn repos_text(handle: u64, path: [u8], text: [u8]) {
+    let .Some(s) = std.hot.try_box_take<Shelf>(handle) else { return }
+    defer { std.hot.box_put<Shelf>(handle, move s) }
+    s.files.push(bloody.File { path: said(path), text: said(text) })
+}
+
+/// Adds files by their names alone, one in a line, such as pictures and code.
+@export("repos_names")
+pub fn repos_names(handle: u64, names: [u8]) {
+    let .Some(s) = std.hot.try_box_take<Shelf>(handle) else { return }
+    defer { std.hot.box_put<Shelf>(handle, move s) }
+    for name in said(names).split("\n") {
+        if name.len() > 0 { s.others.push(name.clone()) }
+    }
+}
+
+/// Makes the site. Answers how long the account of it is, in JSON. With names in its `wants`, those files are
+/// needed with their text: add them and call this again.
+@export("repos_make")
+pub fn repos_make(handle: u64) -> u32 {
+    let .Some(s) = std.hot.try_box_take<Shelf>(handle) else { return 0u32 }
+    defer { std.hot.box_put<Shelf>(handle, move s) }
+    s.docs = make(s.repo, s.files, s.others)
+    s.out = std.bytes.of_str(account(s.docs))
+    s.out.len().to_u32()
+}
+
+/// Answers the address `target`: how long the head of the answer is, in JSON. `repos_read` gives the head, and
+/// the body after it.
+@export("repos_answer")
+pub fn repos_answer(handle: u64, target: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<Shelf>(handle) else { return 0u32 }
+    defer { std.hot.box_put<Shelf>(handle, move s) }
+    let reply = answer(s.docs, said(target))
+    let head = std.bytes.Bytes.new()
+    head.push_str("{\"status\":${reply.status},\"kind\":")
+    bloody.html.push_json(mut head, reply.kind)
+    head.push_str(",\"location\":")
+    bloody.html.push_json(mut head, reply.location)
+    head.push_str(",\"length\":${reply.body.len()}}")
+    s.out = std.bytes.of_str(head.to_str() ?? "")
+    let length = s.out.len()
+    s.out.append_cloned(reply.body)
+    length.to_u32()
+}
+
+/// Copies the last answer from the byte `from` on, as much as `out` takes.
+@export("repos_read")
+pub fn repos_read(handle: u64, from: u32, mut out: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<Shelf>(handle) else { return 0u32 }
+    defer { std.hot.box_put<Shelf>(handle, move s) }
+    let start = std.num.min(from.to_u64(), s.out.len())
+    let n = std.num.min(s.out.len() - start, out.len())
+    for i in 0..n { out[i] = s.out[start + i] }
+    n.to_u32()
+}
+
+priv fn said(bytes: [u8]) -> str { std.text.from_utf8_lossy(bytes) }
+
+/// What became of the repository, in JSON.
+priv fn account(docs: Docs) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"from\":")
+    bloody.html.push_json(mut out, docs.from)
+    out.push_str(",\"title\":")
+    bloody.html.push_json(mut out, docs.title)
+    out.push_str(",\"pages\":${docs.pages}")
+    push_texts(mut out, "wants", docs.wants)
+    push_texts(mut out, "without", docs.without)
+    out.push_byte('}')
+    out.to_str() ?? ""
+}
+
+priv fn push_texts(mut out: std.bytes.Bytes, name: str, texts: Vec<str>) {
+    out.push_str(",\"$name\":[")
+    for i in 0..texts.len() {
+        if i > 0 { out.push_byte(',') }
+        bloody.html.push_json(mut out, texts[i])
+    }
+    out.push_byte(']')
+}

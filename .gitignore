@@ -5,3 +5,4 @@
 *.o
 /site/public/stress/engine.wasm
 /site/public/migrate/engine.wasm
+/site/functions/api/_repo/engine.wasm

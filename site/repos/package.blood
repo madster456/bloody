@@ -1,0 +1,13 @@
+/// `repos`: the docs of a repository on GitHub, for the addresses under `/github.com` of bloodydocs.com.
+/// `scripts/repos.sh` compiles it for the function that answers them.
+Package {
+    name: "repos"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "bloody", caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio] }
+        Dep { name: "bloody.migrate", caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio] }
+        Dep { name: "bloody.settings", caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio] }
+        Dep { name: "bloody.ui", caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio] }
+    ]
+    ffi: Ffi { symbols: ["repos_*"] }
+}

@@ -1,6 +1,6 @@
 /// Bloody: the docs framework built on Blood, its docs UI, and bloodydocs.com.
 Workspace {
-    members: ["packages/*", "examples/*", "site", "site/art", "site/logo", "site/migrate", "stress"]
+    members: ["packages/*", "examples/*", "site", "site/art", "site/logo", "site/migrate", "site/repos", "stress"]
     toolchain: "0.0.26"
     // What `bloody.otel` sends with: Blood's HTTP client, and what that is made of.
     grants: [

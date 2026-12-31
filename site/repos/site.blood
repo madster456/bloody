@@ -1,0 +1,216 @@
+/// From the files of a repository to its docs.
+namespace repos
+
+/// A repository on GitHub at one commit.
+priv struct Repo {
+    owner: str = ""
+    name: str = ""
+    /// The line about it on GitHub.
+    about: str = ""
+    /// The whole name of the commit.
+    commit: str = ""
+    /// Where its docs are, such as `/github.com/owner/name`.
+    root: str = ""
+}
+
+/// The docs of a repository: all that it takes to answer an address.
+priv struct Docs {
+    repo: Repo = Repo {}
+    /// What they were made of: `bloody`, or the id of another tool.
+    from: str = ""
+    title: str = ""
+    pages: u64 = 0
+    /// Files that are needed with their text.
+    wants: Vec<str> = []
+    /// Files that were left out, since the site does not load with them, each with the reason.
+    without: Vec<str> = []
+    /// The files of the site, its settings first, and the names of others.
+    files: Vec<bloody.File> = []
+    names: Vec<str> = []
+    /// Where the files are that the site has beside its pages, by the addresses that its pages give them.
+    seen: Map<str, str> = Map.new()
+}
+
+/// How often a file that a site does not load with is taken away before all of it is given up.
+priv const TRIES: u64 = 40
+
+priv fn Repo.url(repo: Repo) -> str { "https://github.com/${repo.owner}/${repo.name}" }
+
+/// Where the files of the repository can be seen.
+priv fn Repo.online(repo: Repo) -> bloody.migrate.Online {
+    bloody.migrate.Online {
+        file: "${repo.url()}/blob/${repo.commit}",
+        folder: "${repo.url()}/tree/${repo.commit}",
+        raw: "https://raw.githubusercontent.com/${repo.owner}/${repo.name}/${repo.commit}",
+    }
+}
+
+/// The docs of `repo`: those it has for Bloody, as they are, and else what `bloody migrate` makes of its files.
+priv fn make(repo: Repo, files: Vec<bloody.File>, others: Vec<str>) -> Docs {
+    if own_settings(files) is .Some(at) {
+        let own = make_own(repo, files, others, folder_of(files[at].path))
+        if own.pages > 0 { return own }
+    }
+    let given = bloody.migrate.Given.new(files.clone(), others.clone())
+    let (tool, folder) = bloody.migrate.detect(given) ?? (bloody.migrate.Tool.Other, "")
+    let options = bloody.migrate.Options { readme: true, online: .Some(repo.online()) }
+    let made = bloody.migrate.site(given, tool, folder, options)
+    if made.pages == 0 && tool != .Other {
+        // The settings of a tool, and no docs that it makes.
+        tool = .Other
+        folder = ""
+        made = bloody.migrate.site(given, tool, folder, options)
+    }
+    if made.title.len() == 0 || made.title == "Docs" || tool == .Other {
+        options.title = repo.name.clone()
+        made = bloody.migrate.site(given, tool, folder, options)
+    }
+    let docs = Docs { repo: repo.clone(), from: tool.id(), wants: made.wants.clone(), files: settings_first(made.files) }
+    settle(mut docs)
+    docs
+}
+
+/// `files` with the settings before the others.
+priv fn settings_first(files: Vec<bloody.File>) -> Vec<bloody.File> {
+    let out: Vec<bloody.File> = []
+    for one in files { if one.path == bloody.settings.FILE { out.push(one.clone()) } }
+    for one in files { if one.path != bloody.settings.FILE { out.push(one.clone()) } }
+    out
+}
+
+/// Where the settings of a site for Bloody are in `files`: the ones nearest to the top.
+priv fn own_settings(files: Vec<bloody.File>) -> Option<u64> {
+    let found: Option<u64> = .None
+    let depth: u64 = 0
+    for i in 0..files.len() {
+        if files[i].path != bloody.settings.FILE && !files[i].path.ends_with("/${bloody.settings.FILE}") { continue }
+        let deep = files[i].path.split("/").len()
+        if found is .None || deep < depth {
+            found = .Some(i)
+            depth = deep
+        }
+    }
+    found
+}
+
+/// The docs that the repository has for Bloody, whose settings are in `folder`.
+priv fn make_own(repo: Repo, files: Vec<bloody.File>, others: Vec<str>, folder: str) -> Docs {
+    let start = if folder.len() > 0 { "$folder/" } else { "" }
+    let inside: Vec<bloody.File> = []
+    let docs = Docs { repo: repo.clone(), from: "bloody" }
+    for one in files {
+        if one.path.starts_with(start) { inside.push(bloody.File { path: one.path[start.len()..].clone(), text: one.text.clone() }) }
+    }
+    for one in others {
+        if one.starts_with(start) { docs.names.push(one[start.len()..].clone()) }
+    }
+    docs.files = settings_first(inside)
+    settle(mut docs)
+    if docs.pages == 0 { return docs }
+    // What the pages name of the public folder and of the content is seen where it is.
+    let site = described(docs)
+    let raw = "${repo.online().raw}/$start"
+    let all: Vec<str> = docs.names.clone()
+    for one in docs.files { all.push(one.path.clone()) }
+    for one in all {
+        if one.ends_with(".md") || one.ends_with(".adoc") || one == bloody.settings.FILE { continue }
+        if under(one, site.public_dir) is .Some(path) { docs.seen.insert("${repo.root}/$path", "$raw$one") }
+        if under(one, site.content) is .Some(path) { docs.seen.insert("${repo.root}${site.base_url}/$path", "$raw$one") }
+    }
+    docs
+}
+
+/// `path` as it is seen from `folder`, when it is in it.
+priv fn under(path: str, folder: str) -> Option<str> {
+    if folder.len() == 0 || folder == "." { return .Some(path.clone()) }
+    if path.starts_with("$folder/") { .Some(path[folder.len() + 1..].clone()) } else { .None }
+}
+
+/// The site that `docs` are, at the address of the repository.
+priv fn described(docs: Docs) -> bloody.Site {
+    let repo = docs.repo
+    let site = bloody.settings.make_guarded(docs.files, dressed).site
+    if docs.from == "bloody" { site.home = .Some(bloody.Home { origin: site.origin.clone(), root: site.root.clone() }) }
+    site.root = repo.root.clone()
+    site.origin = ""
+    site.crawlers.index = false
+    site.github = repo.url()
+    if site.title.len() == 0 || site.title == "Docs" { site.title = repo.name.clone() }
+    if site.description.len() == 0 { site.description = repo.about.clone() }
+    if site.logo.len() == 0 { site.logo = "<img src=\"https://github.com/${bloody.html.escape(repo.owner)}.png?size=48\" alt=\"\" width=\"20\" height=\"20\">" }
+    site.footer_html = "${if site.footer_html.len() > 0 { site.footer_html.clone() } else { bloody.html.escape(site.footer) }}${source_line(repo)}"
+    site
+}
+
+/// A server that has read `docs`.
+priv fn opened(docs: Docs, site: bloody.Site) -> bloody.Server needs { std.sys.Fs } {
+    for one in docs.files { put(one.path, one.text) }
+    // Links to them are known by their names.
+    for one in docs.names {
+        if under(one, site.content) is .Some(_) { put(one, "") }
+    }
+    let server = bloody.Server.hosted(site)
+    let _ = server.refresh()
+    server
+}
+
+/// Counts the pages. A file that `docs` do not load with is left out, and the rest is there.
+priv fn settle(mut docs: Docs) {
+    if docs.files.len() == 0 { return }
+    let site = described(docs)
+    docs.title = site.title.clone()
+    for _ in 0..TRIES {
+        let wrong: Vec<bloody.Error> = []
+        provide { std.sys.MemFs } {
+            let server = opened(docs, site)
+            wrong = server.wrong()
+            docs.pages = if wrong.len() == 0 { server.pages() } else { 0 }
+        }
+        if wrong.len() == 0 { return }
+        let file = wrong[0].path[0..bloody.html.find_or_end(wrong[0].path, ":", 0)].clone()
+        let kept: Vec<bloody.File> = []
+        for one in docs.files {
+            if one.path != file && one.path != "${site.content}/$file" { kept.push(one.clone()) }
+        }
+        if kept.len() == docs.files.len() { return }
+        docs.files = kept
+        docs.without.push("$file: ${wrong[0].message}")
+    }
+}
+
+/// Answers the address `target`. What is no page and no part of the site itself leads to where the repository has it:
+/// none of its files are served here.
+priv fn answer(docs: Docs, target: str) -> bloody.Reply {
+    let end = std.num.min(bloody.html.find_or_end(target, "?", 0), bloody.html.find_or_end(target, "#", 0))
+    let path = bloody.decode_address(target[0..end].clone())
+    if docs.seen.lookup(path) is .Some(url) { return bloody.Reply { status: 302, kind: "text/plain; charset=utf-8", body: [], location: url } }
+    let reply = bloody.Reply { status: 404, kind: "text/plain; charset=utf-8", body: std.bytes.of_str("There are no docs here.\n") }
+    if docs.pages == 0 { return reply }
+    provide { std.sys.MemFs } {
+        let server = opened(docs, described(docs))
+        reply = server.respond(target)
+    }
+    reply
+}
+
+/// What every page says about where it comes from.
+priv fn source_line(repo: Repo) -> str {
+    let name = bloody.html.escape("${repo.owner}/${repo.name}")
+    let short = repo.commit[0..std.num.min(repo.commit.len(), 7)].clone()
+    let about = "https://github.com/madster456/bloody/issues/new?title=${bloody.html.escape(repo.owner)}%2F${bloody.html.escape(repo.name)}%3A%20"
+    "<p class=\"repo-source\">Made by <a href=\"https://bloodydocs.com\">Bloody</a> from <a href=\"${bloody.html.escape(repo.url())}/tree/${bloody.html.escape(repo.commit)}\">$name</a> at <code>${bloody.html.escape(short)}</code>. The project does not run this site. <a href=\"$about\">Report a problem</a></p>"
+}
+
+/// The theme's options as these sites have them.
+priv fn dressed(options: bloody.ui.Options) -> bloody.ui.Options {
+    let out = bloody.ui.Options { ..options.clone() }
+    out.prefetch = false
+    out
+}
+
+priv fn folder_of(path: str) -> str { path[0..path.rfind("/") ?? 0].clone() }
+
+priv fn put(path: str, text: str) needs { std.sys.Fs } {
+    std.sys.Fs.make_dir_all(folder_of(path)) ?? ()
+    std.sys.write_text(path, text) ?? ()
+}
