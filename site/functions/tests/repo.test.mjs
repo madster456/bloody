@@ -131,6 +131,13 @@ test('nothing of a hostile repository acts', { skip: !built && 'the engine is no
   }
 });
 
+test('a page that cannot be read stays in its place', { skip: !built && 'the engine is not built' }, async () => {
+  const { ask } = asker({ 'o/own': { files: { 'bloody.json': '{ "content": "content", "baseUrl": "" }', 'content/index.md': '# Own\n', 'content/meta.json': '{ "pages": ["index", "bad-one", "b"] }', 'content/bad-one.md': '---\nkeywords: [a, b\ntitle: x\n---\n\nText\n', 'content/b.md': '# Bee\n' } } });
+  const html = await (await ask('/github.com/o/own/bad-one')).text();
+  assert.ok(html.includes('This page cannot be shown here.') && html.includes(`https://github.com/o/own/tree/${COMMIT}`));
+  assert.match(html, /Own[\s\S]*Bad One[\s\S]*Bee/);
+});
+
 test('what cannot be shown is said, and is not asked for again and again', { skip: !built && 'the engine is not built' }, async () => {
   let time = 0;
   const { ask, asked } = asker({ 'o/hidden': { private: true, files: { 'README.md': '# Secret\n' } }, 'o/bare': { files: { 'src/a.blood': 'x' } }, 'o/n': { files: { 'README.md': '# Name\n' } } }, { now: () => time });
@@ -181,4 +188,15 @@ test('a slow GitHub gives the pages that came, and names the others', async () =
   assert.ok(files.length > 20 && files.length < 101 && files.some(([path]) => path === 'README.md'));
   assert.equal(files.length + names.length, 101);
   assert.equal(cut, names.length);
+});
+
+test('an answer that never ends is given up', async () => {
+  const github = new GitHub({ time: 60, fetch: async (address) => {
+    if (address.includes('/repos/o/n/git')) return Response.json({ tree: [{ path: 'README.md', type: 'blob', size: 5 }, { path: 'docs/a.md', type: 'blob', size: 5 }] });
+    if (address.endsWith('README.md')) return new Response('# A\n');
+    return new Response(new ReadableStream({ pull() { return new Promise(() => {}); } }));
+  } });
+  const { files, names } = await github.read('o', 'n', COMMIT);
+  assert.deepEqual([files.map(([path]) => path), names], [['README.md'], ['docs/a.md']]);
+  await assert.rejects(github.about('o', 'n', ''), (error) => error.code === 'slow');
 });

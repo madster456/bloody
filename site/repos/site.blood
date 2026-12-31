@@ -185,7 +185,21 @@ priv fn opened(docs: Docs, site: bloody.Site) -> bloody.Server needs { std.sys.F
     server
 }
 
-/// Counts the pages. A file that `docs` do not load with is left out, and the rest is there.
+/// The last part of `path`.
+priv fn leaf_of(path: str) -> str {
+    let parts: Vec<str> = path.split("/")
+    parts[parts.len() - 1].clone()
+}
+
+/// The page that stands for the one in `path`, which cannot be read.
+priv fn stand_in(repo: Repo, path: str) -> str {
+    let bare = path[0..path.rfind(".") ?? path.len()].clone()
+    let name = bloody.html.title_case(leaf_of(bare))
+    let text = "This page cannot be shown here. Read it [on GitHub](${repo.url()}/tree/${repo.commit})."
+    if path.ends_with(".adoc") { "= $name\n\nThis page cannot be shown here.\n" } else { "---\ntitle: \"${name.replace("\\", "").replace("\"", "")}\"\n---\n\n$text\n" }
+}
+
+/// Counts the pages. Pages that `docs` do not load with are told of, other files are left out, and the rest is there.
 priv fn settle(mut docs: Docs) {
     if docs.files.len() == 0 { return }
     let site = described(docs)
@@ -198,14 +212,27 @@ priv fn settle(mut docs: Docs) {
             docs.pages = if wrong.len() == 0 { server.pages() } else { 0 }
         }
         if wrong.len() == 0 { return }
-        let file = wrong[0].path[0..bloody.html.find_or_end(wrong[0].path, ":", 0)].clone()
-        let kept: Vec<bloody.File> = []
-        for one in docs.files {
-            if one.path != file && one.path != "${site.content}/$file" { kept.push(one.clone()) }
+        let known: Map<str, bool> = Map.new()
+        for one in wrong {
+            let file = one.path[0..bloody.html.find_or_end(one.path, ":", 0)].clone()
+            known.insert("${site.content}/$file", true)
+            docs.without.push("$file: ${one.message}")
+            known.insert(file, true)
         }
-        if kept.len() == docs.files.len() { return }
+        let kept: Vec<bloody.File> = []
+        let changed = false
+        for one in docs.files {
+            if !known.contains(one.path) {
+                kept.push(one.clone())
+                continue
+            }
+            changed = true
+            // A page stays in its place in the sidebar, and says where it can be read.
+            let instead = stand_in(docs.repo, one.path)
+            if (one.path.ends_with(".md") || one.path.ends_with(".adoc")) && one.text != instead { kept.push(bloody.File { path: one.path.clone(), text: instead }) }
+        }
+        if !changed { return }
         docs.files = kept
-        docs.without.push("$file: ${wrong[0].message}")
     }
 }
 
