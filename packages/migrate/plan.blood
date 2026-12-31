@@ -66,6 +66,8 @@ priv struct Plan {
     /// Everything that was read of its settings.
     tree: Tree
     title: str = ""
+    /// Whether `title` is the name of the package, which the settings do not say.
+    packaged: bool = false
     description: str = ""
     origin: str = ""
     under: str = ""

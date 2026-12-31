@@ -159,6 +159,8 @@ pub fn site(given: Given, tool: Tool, root: str, options: Options) -> Made {
     copy_public(mut p, given, mut made, mut known)
     let settings = settings_text(mut p, w, given, options, mut made.files, mut made.copies)
     made.files.push(bloody.File { path: "bloody.json", text: settings })
+    // Beside a project the name of that is known, and better than the one of a package.
+    if p.packaged && options.online is .Some(_) { p.title = "" }
     made.title = if options.title.len() > 0 { options.title.clone() } else if p.title.len() > 0 { p.title.clone() } else { "Docs" }
     for one in p.left { made.left.push(one.clone()) }
     for one in p.apis { made.copies.push(Copy { from: one.0.clone(), to: leaf_of(one.0) }) }

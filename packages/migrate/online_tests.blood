@@ -52,3 +52,13 @@ test "a component of the project's own is a word to the reader" {
     holds(page, ["*Not shown here: `PriceTable`, a component of the project's own.*", "Inside **bold**"])?
     assert !page.contains(":::warning") && !page.contains("plan=")
 }
+
+test "the name of a package is not that of the project beside it" {
+    let given = Given.new([
+        bloody.File { path: "docs/.vitepress/config.ts", text: "export default { title: `Vite$${more}` }" },
+        bloody.File { path: "docs/package.json", text: "{ \"name\": \"@x/monorepo-docs\" }" },
+        bloody.File { path: "docs/index.md", text: "# Start\n" },
+    ], [])
+    assert site(given, .VitePress, "docs", Options {}).title == "Monorepo Docs"
+    assert site(given, .VitePress, "docs", Options { online: .Some(Online { file: "a", folder: "b", raw: "c" }) }).title == "Docs"
+}

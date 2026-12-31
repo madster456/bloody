@@ -73,6 +73,7 @@ priv fn read_package(mut p: Plan, given: Given) {
     if p.title.len() == 0 {
         let name = text_at(p.tree, at, "name")
         p.title = bloody.html.title_case(leaf_of(name))
+        p.packaged = true
     }
     if p.github.len() == 0 { p.github = repository_of(text_of_any(p.tree, at, "repository.url repository")) }
 }
