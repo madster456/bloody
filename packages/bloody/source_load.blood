@@ -425,6 +425,10 @@ pub fn load_language(site: Site, held: Content) -> Source fails { Error } {
     for locale in site.locales {
         all.push(Alternate { lang: locale.code.clone(), name: locale.name.clone(), url: docs_url_in(site, locale.code) })
     }
+    if site.untrusted || site.home is .Some(_) {
+        loaded.nodes = placed_nodes(site, loaded.nodes)
+        for one in mut ld.roots { one.nodes = placed_nodes(site, one.nodes) }
+    }
     let stated: Vec<Tab> = []
     for tab in site.tabs { stated.push(Tab { url: tab_url(site, tab), ..tab.clone() }) }
     Source {
@@ -543,7 +547,7 @@ priv fn parse_page(site: Site, f: Found, path: str) -> Parsed fails { Error } {
             robots: fm.robots.clone(),
             canonical: site.in_root(fm.canonical),
             redirect_from: fm.redirect_from.clone(),
-            structured_data: fm.structured_data.clone(),
+            structured_data: if site.untrusted { "" } else { fm.structured_data.clone() },
             date: fm.date.clone(),
             index: fm.index,
             llms: fm.llms,

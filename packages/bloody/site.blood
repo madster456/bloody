@@ -104,6 +104,13 @@ pub struct Site {
     pub vars: Vec<Attr> = []
     /// Reads `$...$` and `$$...$$` in pages as formulas in LaTeX. Without it a dollar is a dollar.
     pub math: bool = false
+    /// Whether the pages are by people you do not know, as on a site that shows the docs of others. Scripts,
+    /// forms, frames and styles in them are left out, and so are addresses that run something.
+    /// `Site.guarded` does the same for the rest of a site that others describe.
+    pub untrusted: bool = false
+    /// Where the site is at home, when this is a copy of it under another `root`. The pages say their addresses
+    /// as they are there.
+    pub home: Option<Home> = .None
     /// Where the finished site is hosted, such as `https://bloodydocs.com`, without a final slash.
     /// Social cards, the sitemap and canonical addresses need it.
     pub origin: str = ""

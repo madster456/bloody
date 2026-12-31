@@ -1,0 +1,66 @@
+namespace bloody
+
+priv fn shown(src: str, file: str = "a.md") -> str {
+    bloody.markdown.render(src, bloody.markdown.Options { file: file.clone(), base_url: "/r/docs", untrusted: true }).html
+}
+
+test "a page by a stranger is cleaned" {
+    let html = shown("# A\n\n<script>alert(1)</script>\n\nText <img src=x onerror=alert(1)> [run](javascript:alert(1)) <b onclick=x>b</b>\n\n<form action=//x><input type=password></form>\n")
+    for bad in ["<script", "onerror", "javascript", "onclick", "<form", "password"] { assert !html.contains(bad) }
+    assert html.contains("<b>b</b>") && html.contains("<h1 id=\"a\">")
+}
+
+test "a page by a stranger in AsciiDoc is cleaned" {
+    let html = shown("= A\n\n++++\n<script>alert(1)</script><p onclick=x>kept</p>\n++++\n\n+++<img src=x onerror=alert(1)>+++ link:javascript:alert(1)[run]\n\n.Name\n[quote,Someone]\nWords\n\nvideo::abc[youtube]\n", "a.adoc")
+    for bad in ["<script", "onerror", "javascript:", "onclick"] { assert !html.contains(bad) }
+    assert html.contains("<p>kept</p>") && html.contains("bd-quote") && html.contains("https://www.youtube-nocookie.com/embed/abc")
+}
+
+test "nobody but the renderer writes its marks" {
+    let html = shown("<!--bd:l:0-->\n\nOne[^a]\n\n<!--bd:o:0-->\n\n[^a]: Two\n")
+    assert !html.contains("<!--")
+    assert html.contains("One")
+}
+
+test "a site is left with nothing that acts" {
+    let site = Site {
+        theme: Theme.plain(),
+        head: "<script>x</script>", banner: "New <a href='javascript:x'>a</a><script>x</script>", footer_html: "<form><b>b</b></form>",
+        structured_data: "{}", edit_url: "javascript:x", github: "https://github.com/a/b",
+        links: [Link { text: "a", url: "javascript:x", items: [Link { text: "b", url: "data:text/html,x" }] }, Link { text: "c", url: "/docs" }],
+        redirects: [Redirect { from: "/a", to: "https://x.example" }, Redirect { from: "/b", to: "//x.example" }, Redirect { from: "/c", to: "/docs" }],
+        feedback: Feedback.Post { url: "https://x.example" },
+        locales: [Locale { code: "de", name: "Deutsch", banner: "<script>x</script>B" }],
+    }.guarded()
+    assert site.untrusted && site.head == "" && site.structured_data == "" && site.edit_url == ""
+    assert site.banner == "New <a>a</a>" && site.footer_html == "<b>b</b>"
+    assert site.links[0].url == "" && site.links[0].items[0].url == "" && site.links[1].url == "/docs"
+    assert site.redirects.len() == 1 && site.redirects[0].from == "/c"
+    assert site.feedback is .Off
+    assert site.locales[0].banner == "B"
+}
+
+test "a stylesheet sets colors and nothing else" {
+    let css = theme_values("@import 'x.css';\n/* a { } */ :root { --bd-ink: light-dark(#111, rgb(1 2 3 / 50%)); --other: 1; color: red; --bd-x: url(//x); --bd-y: a\\62 }\nbody { display: none } .bd-panel { --bd-ink: red }\n@media (prefers-color-scheme: dark) { :root[data-theme='dark'] { --bd-line: #222 } p { color: red } }\n:root, body { --bd-ink: red }\n@media print { p { x: y } }")
+    assert css == ":root { --bd-ink: light-dark(#111, rgb(1 2 3 / 50%)); }\n@media (prefers-color-scheme: dark) {\n:root[data-theme='dark'] { --bd-line: #222; }\n}\n"
+    assert theme_values(":root { --bd-ink: red") == ":root { --bd-ink: red; }\n"
+    assert theme_values("} } {{{ :root") == ""
+}
+
+test "a drawing keeps its shapes, or is a picture" {
+    assert bloody.html.clean_svg("<?xml?><svg viewBox=\"0 0 8 8\"><path fill=\"currentColor\" d=\"M0 0h8v8z\"/></svg> x") == "<svg viewbox=\"0 0 8 8\"><path fill=\"currentColor\" d=\"M0 0h8v8z\"/></svg>"
+    for own in ["<svg onload=\"alert(1)\"></svg>", "<svg><script>alert(1)</script></svg>", "<svg><a href=\"javascript:x\"><path/></a></svg>", "<svg><style>*{}</style></svg>", "<svg><path fill=\"url(//x)\"/></svg>", "<svg><foreignObject><p>x</p></foreignObject></svg>", "<svg><path>", "<svg><g></svg>"] {
+        let html = bloody.html.clean_svg(own)
+        assert html.starts_with("<img src=\"data:image/svg+xml,") && !html[1..].contains("<")
+    }
+    assert bloody.html.clean_svg("logo.png") == ""
+}
+
+test "a copy of a site leads to itself" {
+    let home = Home { origin: "https://a.example", root: "/docs" }
+    for (url, want) in [("/docs/guide#x", "/r/guide#x"), ("/docs", "/r"), ("/docs#a", "/r#a"), ("/docsx", "https://a.example/docsx"), ("/", "https://a.example/"), ("/r/guide", "/r/guide"), ("guide.md", "guide.md"), ("//x.example", "//x.example"), ("https://x.example/docs", "https://x.example/docs")] { assert home.address(url, "/r") == want }
+    let top = Home {}
+    assert top.address("/logo.png", "/r") == "/r/logo.png"
+    let html = bloody.markdown.render("[a](/docs/b) ![c](/docs/c.png) [d](e.md) [f](/g)\n", bloody.markdown.Options { file: "x/y.md", base_url: "/r", home: .Some(home), root: "/r" }).html
+    for want in ["href=\"/r/b\"", "src=\"/r/c.png\"", "href=\"/r/x/e\"", "href=\"https://a.example/g\""] { assert html.contains(want) }
+}

@@ -193,6 +193,9 @@ priv fn render_options(site: Site, src: Source) -> bloody.markdown.Options {
         sizes: src.sizes.clone(),
         math: site.math,
         labels: site.labels.clone(),
+        untrusted: site.untrusted,
+        home: site.home.clone(),
+        root: site.root.clone(),
     }
 }
 

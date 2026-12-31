@@ -1,0 +1,190 @@
+/// Sites by people you do not know, shown at an address of yours.
+namespace bloody
+
+/// Where a site is at home, for a copy of it that is shown somewhere else: its own `Site.origin` and
+/// `Site.root`. Its pages are written for that place.
+pub struct Home {
+    pub origin: str = ""
+    pub root: str = ""
+}
+
+/// `url`, as a page of a site at `home` says it, for a copy of the site under `root`: an address of the site
+/// leads to the copy, and one beside it, such as the home page of the product, to where the site is at home.
+pub fn Home.address(home: Home, url: str, root: str) -> str {
+    if !url.starts_with("/") || url.starts_with("//") { return url.clone() }
+    if root.len() > 0 && starts_in(url, root) { return url.clone() }
+    if home.root.len() == 0 || starts_in(url, home.root) { return "$root${url[home.root.len()..]}" }
+    "${home.origin}$url"
+}
+
+/// Whether `url` is `folder`, or is in it.
+priv fn starts_in(url: str, folder: str) -> bool {
+    if !url.starts_with(folder) { return false }
+    if url.len() == folder.len() { return true }
+    let next = url.byte(folder.len())
+    next == '/' || next == '#' || next == '?'
+}
+
+/// The site without anything that could act in a reader's name, or pass for something it is not: `untrusted` is
+/// set, `head` and all JSON-LD are gone, `banner`, `footer_html` and `logo` are cleaned, and of `style` only the
+/// theme's own custom properties are left. It takes no feedback, has no feeds, and offers programs nothing but its
+/// Markdown. The theme, the components and the routes are your program's, and stay as they are.
+pub fn Site.guarded(site: Site) -> Site {
+    let out = Site { ..site.clone() }
+    out.untrusted = true
+    out.head = ""
+    out.structured_data = ""
+    out.publisher = Publisher {}
+    out.logo = bloody.html.clean_svg(site.logo)
+    out.style = theme_values(site.style)
+    out.banner = bloody.html.clean(site.banner)
+    out.footer_html = bloody.html.clean(site.footer_html)
+    out.links = safe_links(site.links)
+    out.tabs = safe_tabs(site.tabs)
+    out.edit_url = bloody.html.harmless(site.edit_url)
+    out.github = bloody.html.harmless(site.github)
+    out.feedback = Feedback.Off
+    out.feeds = []
+    out.serve = Serve { mcp: [], search: "" }
+    out.skills = ""
+    out.docs_skill = false
+    out.catalogs = false
+    out.cards.on = false
+    // An address of the site that leads to another one lends it the site's name.
+    out.redirects = site.redirects.filter { one => one.to.starts_with("/") && !one.to.starts_with("//") }
+    out.redirects = out.redirects.map { one => one.clone() }
+    for locale in mut out.locales {
+        locale.banner = bloody.html.clean(locale.banner)
+        locale.footer_html = bloody.html.clean(locale.footer_html)
+        locale.links = safe_links(locale.links)
+        locale.tabs = safe_tabs(locale.tabs)
+    }
+    out
+}
+
+priv fn safe_links(links: Vec<Link>) -> Vec<Link> {
+    let out: Vec<Link> = []
+    for one in links { out.push(Link { url: bloody.html.harmless(one.url), items: safe_links(one.items), ..one.clone() }) }
+    out
+}
+
+priv fn safe_tabs(tabs: Vec<Tab>) -> Vec<Tab> {
+    let out: Vec<Tab> = []
+    for one in tabs { out.push(Tab { url: bloody.html.harmless(one.url), ..one.clone() }) }
+    out
+}
+
+/// The links among `nodes` that a `meta.json` wrote, as `site` may have them.
+priv fn placed_nodes(site: Site, nodes: Vec<Node>) -> Vec<Node> {
+    let out: Vec<Node> = []
+    for node in nodes {
+        match node {
+            Node.Page { name, url, icon, external, badge } => {
+                let to = placed(site, url)
+                out.push(Node.Page { name: name.clone(), url: to.clone(), icon: icon.clone(), external: external || is_external(to), badge: badge.clone() })
+            }
+            Node.Folder { name, url, icon, open, children, collapsible, root, description } => {
+                out.push(Node.Folder { name: name.clone(), url: url.clone(), icon: icon.clone(), open, children: placed_nodes(site, children), collapsible, root: root.clone(), description: description.clone() })
+            }
+            _ => out.push(node.clone())
+        }
+    }
+    out
+}
+
+/// `url`, which a file of the content holds, as `site` may have it.
+priv fn placed(site: Site, url: str) -> str {
+    let to = if site.home is .Some(home) { home.address(url, site.root) } else { url.clone() }
+    if site.untrusted { bloody.html.harmless(to) } else { to }
+}
+
+/// The rules of `css` that set nothing but the custom properties of the theme on the whole page.
+priv fn theme_values(css: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let text = without_notes(css)
+    push_values(mut out, text)
+    out.to_str() ?? ""
+}
+
+priv fn push_values(mut out: std.bytes.Bytes, css: str) {
+    let at: u64 = 0
+    while at < css.len() {
+        let open = bloody.html.find_or_end(css, "{", at)
+        if open >= css.len() { return }
+        let end = block_end(css, open)
+        let head = css[at..open].trim().clone()
+        // What ends before the rule, such as an `@import`.
+        let last = head.rfind(";") ?? head.len()
+        if last < head.len() { head = head[last + 1..].trim().clone() }
+        let body = css[open + 1..std.num.min(end, css.len())].clone()
+        at = end + 1
+        if head.starts_with("@media") {
+            if !is_plain_css(head[1..].clone()) { continue }
+            let inner = std.bytes.Bytes.new()
+            push_values(mut inner, body)
+            if inner.len() > 0 { out.push_str("$head {\n${inner.to_str() ?? ""}}\n") }
+            continue
+        }
+        if !is_whole_page(head) { continue }
+        let kept = ""
+        for one in body.split(";") {
+            let colon = one.find(":") ?? one.len()
+            if colon >= one.len() { continue }
+            let name = one[0..colon].trim()
+            let value = one[colon + 1..].trim()
+            if name.starts_with("--bd-") && is_plain_css(name.clone()) && value.len() > 0 && is_plain_css(value.clone()) && !name.contains(" ") { kept.push(" $name: $value;") }
+        }
+        if kept.len() > 0 { out.push_str("$head {$kept }\n") }
+    }
+}
+
+/// Where the block ends that opens at `open`, or the length of `css`.
+priv fn block_end(css: str, open: u64) -> u64 {
+    let depth: u64 = 0
+    for i in open..css.len() {
+        let c = css.byte(i)
+        if c == '{' { depth += 1 }
+        if c == '}' {
+            depth -= 1
+            if depth == 0 { return i }
+        }
+    }
+    css.len()
+}
+
+/// Whether the selector `text` names the page as a whole and nothing in it.
+priv fn is_whole_page(text: str) -> bool {
+    if text.len() == 0 { return false }
+    for part in text.split(",") {
+        let one = part.trim()
+        let rest = if one.starts_with(":root") { one[5..].clone() } else if one.starts_with("html") { one[4..].clone() } else { return false }
+        if rest.len() == 0 { continue }
+        if rest.replace("'", "\"") != "[data-theme=\"dark\"]" && rest.replace("'", "\"") != "[data-theme=\"light\"]" { return false }
+    }
+    true
+}
+
+/// Whether `text` has only signs that numbers, colors, names and sums are written with, and loads nothing.
+pub fn is_plain_css(text: str) -> bool {
+    let small = bloody.html.lower(text)
+    if small.contains("url") || small.contains("image") || small.contains("src(") { return false }
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        let word = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+        if !word && !(c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '#' || c == '%' || c == '.' || c == ',' || c == '(' || c == ')' || c == '-' || c == '+' || c == '*' || c == '/' || c == ':') { return false }
+    }
+    true
+}
+
+/// `css` without its comments.
+priv fn without_notes(css: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(css.len())
+    let at: u64 = 0
+    while at < css.len() {
+        let from = bloody.html.find_or_end(css, "/*", at)
+        out.push_str(css[at..from])
+        at = std.num.min(bloody.html.find_or_end(css, "*/", from + 2) + 2, css.len())
+        if from >= css.len() { break }
+    }
+    out.to_str() ?? ""
+}
