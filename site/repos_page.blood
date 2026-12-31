@@ -1,89 +1,229 @@
-/// `/repos`: where a repository is asked for whose docs are read here. The addresses under `/github.com` are
-/// answered by a server function, which lies in `functions`, with the engine in `repos`.
+/// `/repos`: the search for a repository whose docs are read here. The addresses under `/github.com` are answered
+/// by a server function, which lies in `functions`, with the engine in `repos`.
+///
+/// It is a field and what it finds. The list has the public repositories about Blood that GitHub knows, and the
+/// reader's browser searches it. Any other repository opens by its name or its address.
 namespace site
 
 pub fn repos_route() -> bloody.Route {
     bloody.Route {
         url: "/repos",
         title: "Read the docs of any GitHub repository",
-        description: "Put bloodydocs.com/ before the address of a GitHub repository, and read its README and docs as a site with a sidebar, search and dark mode.",
+        description: "Search $REPOS_COUNT repositories about Blood, or type any other one on GitHub, and read its README and docs as a site with a sidebar, search and dark mode.",
         render: site.repos_page,
         markdown: .Some(site.repos_told),
+        updated: REPOS_DAY.clone(),
     }
 }
 
-pub fn repos_told(_site: bloody.Site, _src: bloody.Source) -> str { REPOS_TEXT.clone() }
+pub fn repos_told(_site: bloody.Site, _src: bloody.Source) -> str {
+    let out = REPOS_TEXT.clone()
+    for (name, _, about) in REPOS_FIRST { out.push("- [$name]($ORIGIN/github.com/$name): $about\n") }
+    out
+}
 
-/// Repositories to begin with: a README, a site for Bloody, and one with a front page of its own.
-priv fn repos_first() -> Vec<str> { ["orhun/batatui", "ardia-browser/ardia", "Spartan-Game-Studios/ichor-framework"] }
+/// A result, as the script writes it too. Its mark is drawn by the script.
+priv fn push_repo(mut out: std.bytes.Bytes, i: u64, name: str, stars: u64, about: str) {
+    let cut = bloody.html.find_or_end(name, "/", 0)
+    out.push_str("<li id=\"repo-$i\"><a href=\"$ORIGIN/github.com/$name\" data-repo=\"$name\"><span class=\"bd-r-mark\"></span><span class=\"bd-r-name\"><span>${name[..cut]}/</span>${name[cut + 1..]}</span><span class=\"bd-r-stars\"><span class=\"bd-r-hidden\">Stars: </span>$stars</span><span class=\"bd-r-about\">")
+    esc(mut out, about)
+    out.push_str("</span></a></li>\n")
+}
 
-pub fn repos_page(site: bloody.Site, _src: bloody.Source) -> str {
+pub fn repos_page(site: bloody.Site, src: bloody.Source) -> str {
     let root = bloody.html.escape(site.root)
     let out = std.bytes.Bytes.with_capacity(16384)
-    out.push_str("<style>$TOOLS_STYLE$REPOS_STYLE</style>\n<div class=\"bd-t\" data-repos=\"$root/github.com/\">\n<header class=\"bd-t-head\">\n<h1>Docs for any repository</h1>\n<p class=\"bd-t-lead\">Put <code>bloodydocs.com/</code> before the address of a repository on GitHub, and read its docs as a site.</p>\n")
-    out.push_str("<form class=\"bd-t-form bd-js\" novalidate>\n<label for=\"repos-name\">Repository on GitHub</label>\n<div class=\"bd-t-field\"><input id=\"repos-name\" type=\"text\" inputmode=\"url\" autocomplete=\"off\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\" enterkeyhint=\"go\" maxlength=\"300\" placeholder=\"owner/name\" aria-describedby=\"repos-wrong repos-first\"><button class=\"bd-button\" type=\"submit\">Read the docs</button></div>\n<p class=\"bd-t-wrong\" id=\"repos-wrong\" role=\"alert\"></p>\n</form>\n<p class=\"bd-t-hint\" id=\"repos-first\">Such as")
-    let first = repos_first()
-    for i in 0..first.len() { out.push_str("${if i == 0 { " " } else if i + 1 == first.len() { " or " } else { ", " }}<a data-repo href=\"$ORIGIN/github.com/${first[i]}\">${first[i]}</a>") }
-    out.push_str("</p>\n</header>\n<div class=\"bd-t-text bd-prose\">\n")
-    out.push_str(tools_text(site, REPOS_TEXT))
-    out.push_str("</div>\n</div>\n<script>$REPOS_SCRIPT</script>\n")
+    out.push_str("<style>$REPOS_STYLE</style>\n<div class=\"bd-r\" data-repos=\"$root/github.com/\" data-list=\"$root/repos/list.json\">\n<h1>Read the docs of any GitHub repository</h1>\n")
+    out.push_str("<form class=\"bd-js\" role=\"search\" novalidate>\n<label class=\"bd-r-field\">${bloody.icon("search")}<span class=\"bd-r-hidden\">Name, address or what it is about</span>")
+    out.push_str("<input type=\"text\" autocomplete=\"off\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\" enterkeyhint=\"go\" maxlength=\"300\" placeholder=\"owner/name, or what you are looking for\" aria-describedby=\"repos-said\"><kbd aria-hidden=\"true\">Enter</kbd></label>\n</form>\n")
+    out.push_str("<p class=\"bd-r-said\" id=\"repos-said\" role=\"status\">$REPOS_COUNT repositories about Blood. Any other opens by its name.</p>\n<ul class=\"bd-r-found\">\n")
+    for i in 0..REPOS_FIRST.len() {
+        let (name, stars, about) = REPOS_FIRST[i]
+        push_repo(mut out, i, name, stars, about)
+    }
+    let guide = bloody.html.escape(page_or_docs(site, src, "/your-repository"))
+    out.push_str("</ul>\n<button type=\"button\" class=\"bd-r-more bd-js\">Show more</button>\n<p class=\"bd-r-own\">Is one of them yours? <a href=\"$guide\">See how to customize it</a>, or <a href=\"$REPOS_UNWANTED\">ask us to take it out</a>.</p>\n</div>\n<script>$REPOS_SCRIPT</script>\n")
     out.to_str() ?? ""
 }
 
-priv const REPOS_STYLE: str = r#"
-.bd-t-lead code { font-size: 0.9em; color: var(--bd-ink); }
-.bd-t-field .bd-button[aria-busy] { cursor: progress; opacity: 0.7; }
+priv const REPOS_UNWANTED: str = "https://github.com/madster456/bloody/issues/new?title=Please%20do%20not%20show%20my%20repository"
+
+priv const REPOS_STYLE: str = r#".bd-r { box-sizing: border-box; max-width: 50rem; min-height: calc(100vh - 3.5rem); margin: 0 auto; padding: clamp(2.5rem, 9vh, 6.5rem) clamp(1rem, 3.4vw, 2rem) 5rem; font-family: var(--bd-font-sans); font-size: 0.9375rem; line-height: 1.5; color: var(--bd-ink); }
+.bd-r :where(h1, p, ul) { margin: 0; padding: 0; }
+.bd-r h1 { font-weight: 500; font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.15; letter-spacing: -0.03em; text-wrap: balance; }
+.bd-r-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.bd-r-field { display: flex; align-items: center; gap: 0.875rem; height: 4rem; margin-top: 1.5rem; padding: 0 1.25rem; border: 1px solid var(--bd-line-strong); border-radius: 1rem; background: var(--bd-panel); cursor: text; }
+.bd-r-field:hover { border-color: var(--bd-faint); }
+.bd-r-field:focus-within { border-color: var(--bd-ink); box-shadow: 0 0 0 1px var(--bd-ink); }
+.bd-r-field svg { flex: none; width: 1.25rem; height: 1.25rem; color: var(--bd-muted); }
+.bd-r-field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 1.25rem; letter-spacing: -0.015em; }
+.bd-r-field input::placeholder { color: var(--bd-faint); opacity: 1; }
+.bd-r-field kbd { flex: none; padding: 0.1875rem 0.5rem; border-radius: 0.375rem; background: var(--bd-active); color: var(--bd-muted); font: inherit; font-size: 0.75rem; }
+.bd-r-field:not(:focus-within) kbd { visibility: hidden; }
+.bd-r .bd-r-said { margin: 1rem 1.25rem 0.5rem; color: var(--bd-muted); font-size: 0.875rem; }
+.bd-r-found { list-style: none; }
+.bd-r-found a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1rem; align-items: baseline; padding: 0.75rem 1.25rem; border-radius: 0.875rem; color: inherit; text-decoration: none; scroll-margin-block: 5rem; }
+.bd-r-found [data-on] { background: var(--bd-active); }
+.bd-r-found a:active { background: var(--bd-line-strong); }
+/* Five by five cells, as the marks that GitHub draws for a name. They light up on the row that Enter opens */
+.bd-r-mark { grid-row: span 2; align-self: center; width: 30px; height: 30px; color: var(--bd-line-strong); }
+.bd-r-mark svg { display: block; width: 30px; height: 30px; shape-rendering: crispEdges; }
+.bd-r-found [data-on] .bd-r-mark { color: var(--bd-accent); }
+.bd-r-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 1.0625rem; letter-spacing: -0.012em; }
+.bd-r-name > span { font-weight: 400; color: var(--bd-muted); }
+.bd-r-stars { color: var(--bd-muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.bd-r-stars::after { content: ""; display: inline-block; width: 0.75rem; height: 0.75rem; margin-inline-start: 0.375rem; vertical-align: -0.0625rem; background: var(--bd-faint); clip-path: polygon(50% 2%, 64% 34%, 98% 37%, 72% 60%, 80% 95%, 50% 76%, 20% 95%, 28% 60%, 2% 37%, 36% 34%); }
+.bd-r-about { grid-column: 2 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bd-muted); }
+.bd-r-found mark { background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--bd-accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.bd-r-more { display: block; margin: 0.75rem 0 0 1.25rem; padding: 0.5rem 0.875rem; border: 0; border-radius: var(--bd-radius-control); background: var(--bd-raised); color: var(--bd-ink); font: inherit; font-weight: 500; cursor: pointer; }
+.bd-r-more:hover { background: var(--bd-active); }
+.bd-r-more[hidden] { display: none; }
+.bd-r .bd-r-own { margin: 2.5rem 1.25rem 0; color: var(--bd-muted); font-size: 0.875rem; }
+.bd-r-own a { color: var(--bd-ink); text-decoration: underline; text-decoration-color: var(--bd-faint); text-underline-offset: 3px; }
+.bd-r-own a:hover { text-decoration-color: currentColor; }
+@media (max-width: 40rem) {
+  .bd-r-field { height: 3.5rem; padding: 0 1rem; gap: 0.75rem; }
+  .bd-r-field input { font-size: 1.0625rem; }
+  .bd-r-field kbd { display: none; }
+  .bd-r .bd-r-said { margin-inline: 0.25rem; }
+  .bd-r-found a { margin-inline: -0.5rem; padding: 0.75rem; column-gap: 0.75rem; }
+  .bd-r-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  .bd-r-more { margin-inline-start: 0.25rem; }
+  .bd-r .bd-r-own { margin-inline: 0.25rem; }
+}
 "#
 
-/// Takes what somebody pastes: an address of GitHub in any form, or `owner/name`.
+/// Searches the list as somebody types. What is typed stands behind `#` in the page's address, which no server
+/// sees, so it is still there when the reader comes back from a repository.
 priv const REPOS_SCRIPT: str = r#"(function () {
   'use strict';
-  var all = document.querySelector('[data-repos]'), form = all.querySelector('form'), field = form.querySelector('input'), button = form.querySelector('button'), wrong = form.querySelector('.bd-t-wrong');
-  document.querySelectorAll('[data-repo]').forEach(function (one) { one.href = all.getAttribute('data-repos') + one.textContent; });
-  field.addEventListener('input', function () { wrong.textContent = ''; });
-  form.addEventListener('submit', function (event) {
-    event.preventDefault();
-    var text = field.value.trim().replace(/^git@github\.com:/i, '').replace(/^(?:git\+)?(?:https?|ssh|git):\/\//i, '').replace(/^(?:www\.|git@)/i, '').replace(/^bloodydocs\.com\//i, '').replace(/^github\.com\//i, '').replace(/[?#].*$/, '');
-    var found = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})(@[A-Za-z0-9._+-]+)?(\/(?:tree|blob)\/.+)?(?:\/.*)?$/.exec(text);
-    if (!found) {
-      wrong.textContent = text ? 'A repository is written as owner/name, or as its address on GitHub.' : 'Type the name of a repository, such as owner/name.';
-      field.focus();
-      return;
+  var all = document.querySelector('.bd-r'), form = all.querySelector('form'), field = form.querySelector('input'), said = all.querySelector('.bd-r-said'), found = all.querySelector('.bd-r-found'), more = all.querySelector('.bd-r-more');
+  var root = all.getAttribute('data-repos'), first = said.textContent, STEP = 20, list = null, hits = [], shown = 10, on = 0;
+
+  function make(name, kind, text) { var el = document.createElement(name); if (kind) el.className = kind; if (text) el.textContent = text; return el; }
+  // Half of a mark is the name's, and the other half its mirror image.
+  function mark(name) {
+    var h = 2166136261, cells = '', i, x, y;
+    for (i = 0; i < name.length; i++) h = Math.imul(h ^ name.toLowerCase().charCodeAt(i), 16777619);
+    for (i = 0; i < 15; i++) {
+      h = Math.imul(h ^ (h >>> 13), 1540483477); h ^= h >>> 15;
+      if (h & 1 || i === 2) for (x = Math.floor(i / 5), y = i % 5; ; x = 4 - x) { cells += 'M' + x * 6 + ' ' + y * 6 + 'h5v5h-5z'; if (x >= 2) break; }
     }
-    button.setAttribute('aria-busy', 'true');
-    button.textContent = 'Opening\u2026';
-    location.href = all.getAttribute('data-repos') + found[1] + '/' + found[2].replace(/\.git$/i, '') + (found[3] || '') + (found[4] || '');
+    return '<svg viewBox="0 0 29 29" aria-hidden="true"><path fill="currentColor" d="' + cells + '"/></svg>';
+  }
+  function light(to, seen) {
+    var links = found.querySelectorAll('a');
+    on = Math.max(0, Math.min(to, links.length - 1));
+    links.forEach(function (one, i) { one.toggleAttribute('data-on', i === on); });
+    if (seen && links[on]) links[on].scrollIntoView({ block: 'nearest' });
+  }
+  // Where `w` is in `low`, from `from` on. A short word counts only where a word begins, but for `loose`.
+  function place(low, w, from, loose) {
+    for (var i = low.indexOf(w, from); i >= 0; i = low.indexOf(w, i + 1)) if (loose || w.length > 3 || i === 0 || /[^a-z0-9]/.test(low[i - 1])) return i;
+    return -1;
+  }
+  // The words that were typed, underlined where they are.
+  function put(el, text, words, loose) {
+    var low = text.toLowerCase(), at = 0;
+    while (words.length) {
+      var next = -1, len = 0;
+      words.forEach(function (w) { var i = place(low, w, at, loose); if (i >= 0 && (next < 0 || i < next || i === next && w.length > len)) { next = i; len = w.length; } });
+      if (next < 0) break;
+      el.append(text.slice(at, next));
+      el.append(make('mark', '', text.slice(next, next + len)));
+      at = next + len;
+    }
+    el.append(text.slice(at));
+  }
+  function row(one, words) {
+    var item = make('li'), a = make('a'), name = make('span', 'bd-r-name'), cut = one[0].indexOf('/') + 1, owner = make('span'), stars = make('span', 'bd-r-stars'), about = make('span', 'bd-r-about'), pic = make('span', 'bd-r-mark');
+    a.href = root + one[0]; pic.innerHTML = mark(one[0]);
+    put(owner, one[0].slice(0, cut), words); name.append(owner); put(name, one[0].slice(cut), words, true);
+    put(about, one[2], one.typed ? [] : words);
+    a.append(pic, name);
+    if (!one.typed) { stars.append(make('span', 'bd-r-hidden', 'Stars: '), one[1].toLocaleString('en')); a.append(stars); }
+    a.append(about); item.append(a);
+    return item;
+  }
+  // An address of GitHub in any form, or `owner/name`. Answers what comes after `/github.com/`.
+  function repo(text) {
+    var bare = text.replace(/^git@github\.com:/i, '').replace(/^(?:git\+)?(?:https?|ssh|git):\/\//i, '').replace(/^(?:www\.|git@)/i, '').replace(/^bloodydocs\.com\//i, '').replace(/^github\.com\//i, '').replace(/[?#].*$/, '');
+    var m = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})(@[A-Za-z0-9._+-]+)?(\/(?:tree|blob)\/.+)?(?:\/.*)?$/.exec(bare);
+    return m && { name: m[1] + '/' + m[2].replace(/\.git$/i, ''), rest: (m[3] || '') + (m[4] || '') };
+  }
+  // How well a repository fits, or -1. The name counts more than its owner, and that more than what it says.
+  function fits(one, words) {
+    var low = one[0].toLowerCase(), cut = low.indexOf('/') + 1, name = low.slice(cut), owner = low.slice(0, cut), about = one[2].toLowerCase(), sum = 0;
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i], at = name.indexOf(w);
+      if (name === w) sum += 100;
+      else if (at === 0) sum += 60;
+      else if (at > 0) sum += /[^a-z0-9]/.test(name[at - 1]) ? 45 : 30;
+      else if (low.indexOf(w) === 0) sum += 28;
+      else if (place(owner, w, 0) >= 0 || w.indexOf('/') > 0 && low.indexOf(w) >= 0) sum += 18;
+      else if (place(about, w, 0) >= 0) sum += 12;
+      else return -1;
+    }
+    // Ten times the stars weigh as much as the word at the start of the name and not within it.
+    return sum / words.length + 9 * Math.log2(1 + one[1]) / Math.log2(10);
+  }
+  function draw() {
+    var text = field.value.trim(), typed = repo(text), words = (typed ? typed.name : text).toLowerCase().split(/\s+/).filter(Boolean), exact = false;
+    if (!list) return;
+    hits = words.length ? list.map(function (one) { return [fits(one, words), one]; }).filter(function (h) { return h[0] >= 0; }).sort(function (a, b) { return b[0] - a[0]; }).map(function (h) { return h[1]; }) : list;
+    if (typed) exact = !typed.rest && hits.some(function (one) { return one[0].toLowerCase() === typed.name.toLowerCase(); });
+    if (typed && !exact) { var other = [typed.name + typed.rest, 0, 'Open this repository from GitHub']; other.typed = true; hits = [other].concat(hits); }
+    var count = hits.length - (typed && !exact ? 1 : 0);
+    said.textContent = !words.length ? first : typed && !exact ? 'It is not in our list, and opens all the same if it is public.' : count ? (count === 1 ? '1 repository' : count.toLocaleString('en') + ' repositories') : 'Nothing in our list fits. Any public repository opens by its name, such as owner/name.';
+    found.replaceChildren.apply(found, hits.slice(0, shown).map(function (one) { return row(one, words); }));
+    more.hidden = hits.length <= shown;
+    light(0);
+  }
+  function remember() { try { history.replaceState(history.state, '', field.value.trim() ? '#' + encodeURIComponent(field.value.trim()) : location.pathname + location.search); } catch (e) {} }
+  function typedBefore() { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; } }
+
+  found.querySelectorAll('a').forEach(function (a) { a.href = root + a.dataset.repo; a.querySelector('.bd-r-mark').innerHTML = mark(a.dataset.repo); });
+  light(0);
+  field.addEventListener('input', function () { shown = STEP; draw(); remember(); });
+  field.addEventListener('keydown', function (e) {
+    if (e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); light(on + (e.key === 'ArrowDown' ? 1 : -1), true); }
+    else if (e.key === 'Escape' && field.value) { e.preventDefault(); field.value = ''; shown = STEP; draw(); remember(); }
   });
-  addEventListener('pageshow', function () { button.removeAttribute('aria-busy'); button.textContent = 'Read the docs'; });
+  // The mouse lights a row only when it moves, not when the rows move under it.
+  found.addEventListener('mousemove', function (e) { var a = e.target.closest('a'); if (a && !a.hasAttribute('data-on')) light([].indexOf.call(found.querySelectorAll('a'), a)); });
+  found.addEventListener('focusin', function (e) { light([].indexOf.call(found.querySelectorAll('a'), e.target.closest('a'))); });
+  more.addEventListener('click', function () { var from = Math.min(shown, hits.length); shown += STEP; draw(); var next = found.querySelectorAll('a')[from]; if (next) next.focus(); });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var typed = !list && repo(field.value.trim()), a = found.querySelectorAll('a')[on];
+    // The list may still be on its way, and a name that was typed in full needs none.
+    if (typed) location.href = root + typed.name + typed.rest; else if (a) a.click();
+  });
+  field.value = field.value || typedBefore();
+  if (matchMedia('(hover: hover) and (min-width: 40rem)').matches) field.focus({ preventScroll: true });
+  fetch(all.getAttribute('data-list')).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (r) { list = r.all; if (field.value) shown = STEP; draw(); }, function () { more.hidden = true; });
 })();"#
 
-priv const REPOS_TEXT: str = r#"## What you see [#what]
-
-- **A repository with docs for Bloody** looks as its makers want it: their colors, their menu, their logo.
-- **Docs made with another tool**, such as Docusaurus, Mintlify, MkDocs or mdBook, keep their pages and their sidebar.
-- **A folder of Markdown** called `docs` becomes a site, with the README as its first page.
-- **A README alone** is a page, beside the changelog and other Markdown at the top of the repository.
-
-Every page can be copied as Markdown, and `llms.txt` lists them all for coding agents.
-
-## Addresses [#addresses]
+/// What agents read, before the first of the list.
+priv const REPOS_TEXT: str = r#"Put `bloodydocs.com/` before the address of a public repository on GitHub, and read its docs as a site.
 
 ```txt
 bloodydocs.com/github.com/owner/name           the main branch
 bloodydocs.com/github.com/owner/name@v1.2.0    a tag, a branch or a commit
 ```
 
-A new commit shows after a few minutes.
+## What there is [#what]
 
-## What is left out [#left-out]
+- **A repository with docs for Bloody** looks as its makers want it: their colors, their menu, their logo.
+- **Docs made with another tool**, such as Docusaurus, Mintlify, MkDocs or mdBook, keep their pages and their sidebar.
+- **A folder of Markdown** called `docs` becomes a site, with the README as its first page.
+- **A README alone** is a page, beside the changelog and other Markdown at the top of the repository.
 
-Other people write these pages, so scripts, forms and embedded sites are taken out of them, and styles apply only to the text of a page. Pictures and code stay on GitHub, and links to them lead there. Private repositories are never shown, and very large ones only in part. Pages in AsciiDoc are shown for repositories with docs for Bloody only.
+Every page can be copied as Markdown, and `llms.txt` beside the first page lists them all. A new commit shows after a few minutes. Scripts, forms and embedded sites are left out, and very large repositories are shown only in part.
 
-Search engines are asked not to list these pages: a project's own site should be the one that people find.
+If a repository is yours, [this guide](/docs/your-repository) shows how to customize its pages. If you do not want it here, [tell us](https://github.com/madster456/bloody/issues/new?title=Please%20do%20not%20show%20my%20repository), and we take it out.
 
-## Is it your project? [#yours]
+## The repositories about Blood with the most stars [#first]
 
-A small file in the repository gives these pages your name, colors and menu. [Docs for your repository](/docs/your-repository) shows how, and how to have the same docs at your own address.
-
-If you do not want your repository here, [tell us](https://github.com/madster456/bloody/issues/new?title=Please%20do%20not%20show%20my%20repository), and it goes.
 "#
