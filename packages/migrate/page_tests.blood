@@ -710,8 +710,12 @@ test "names that start with a letter outside of ASCII do not break off" {
     assert page("a.md", "# A\n\n++ctrl+é++ and ++…++\n", .MkDocs).text.contains("é")
 }
 
+test "signs that a percent stands for" {
+    assert decoded("a%20b%C3%A9") == "a bé" && decoded("%组%zz%4") == "%组%zz%4" && decoded("%7e%41") == "~A"
+}
+
 test "what does not close can end with any character" {
-    for text in ["[…", "![é", "[a](…", "[a](é", "<!-- é", "<!-->\n\nText", "<l{é", "<A b={é", "{é", "{/* é", "```js {é", "```js [é", "```js a={é", "import { é", ":::note[é", ":::note[a]{é", "![](é){é", "## }", "<<< a.ts{é", "<CodeBlock>{é</CodeBlock>"] {
+    for text in ["[…", "![é", "[a](…", "[a](é", "<!-- é", "<!-->\n\nText", "<l{é", "<A b={é", "{é", "{/* é", "```js {é", "```js [é", "```js a={é", "import { é", "<svg >élan=", "<script</script>", "<script>…s](./co", "<style>é", "[](%组)", "[a](%é#b)", "<A b={'\\u组'}/>", ":::note[é", ":::note[a]{é", "![](é){é", "## }", "<<< a.ts{é", "<CodeBlock>{é</CodeBlock>"] {
         for tool in [Tool.Docusaurus, Tool.MkDocs, Tool.VitePress, Tool.GitBook, Tool.Mintlify, Tool.Starlight] {
             for file in ["a.md", "a.mdx"] { assert page(file, "# Name\n\n$text", tool).text.contains("Name") }
         }

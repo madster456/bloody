@@ -617,7 +617,9 @@ priv fn push_html(w: World, mut st: Sheet, mut out: std.bytes.Bytes, part: Part,
 /// Writes a script, a style, a drawing or preformatted text.
 priv fn push_raw(w: World, mut st: Sheet, mut f: Flow, tag: Tag, s: str, from: u64, to: u64, lead: str, no: u64) {
     if tag.name == "script" && w.tool == .VitePress { return }
-    let inner = s[std.num.min(tag.end, to)..std.num.max(std.num.min(tag.end, to), to - std.num.min(to, if tag.alone { 0 } else { tag.name.len() + 3 }))].clone()
+    let inner = s[std.num.min(tag.end, to)..to].clone()
+    // One that is never closed goes to the end.
+    if !tag.alone && bloody.html.lower(inner).ends_with("</${bloody.html.lower(tag.name)}>") { inner = inner[0..inner.len() - tag.name.len() - 3].clone() }
     if tag.name == "svg" {
         let html = std.bytes.Bytes.new()
         push_html(w, mut st, mut html, part_of(s[from..to].clone(), no), no)

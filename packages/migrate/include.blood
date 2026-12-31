@@ -310,7 +310,7 @@ priv fn take_code(w: World, mut st: Sheet, part: Part) -> Part {
         let to = end
         if script {
             from = std.num.min(bloody.html.find_or_end(s, ">", at) + 1, s.len())
-            to = bloody.html.find_or_end(s, "</script>", at)
+            to = std.num.max(from, bloody.html.find_or_end(s, "</script>", at))
         } else {
             to = statement_to(s, at)
         }

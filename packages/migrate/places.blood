@@ -80,7 +80,7 @@ priv fn decoded(url: str) -> str {
     let out = std.bytes.Bytes.with_capacity(url.len())
     let i: u64 = 0
     while i < url.len() {
-        if url.byte(i) == '%' && i + 2 < url.len() {
+        if url.byte(i) == '%' && i + 2 < url.len() && hex_to(url, i + 1, 2) == i + 3 {
             let n = hex_value(url[i + 1..i + 3].clone())
             if n > 31 && n < 256 {
                 out.push_byte(n.to_u8())
