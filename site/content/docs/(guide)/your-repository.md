@@ -49,7 +49,7 @@ them into files like the ones above.
 
 ## Look at it first
 
-Push to a branch, and put its name behind the repository:
+Push to a branch, and put its name behind the repository. It must have no slash in it:
 
 ```txt
 bloodydocs.com/github.com/owner/name@my-branch
