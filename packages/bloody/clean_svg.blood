@@ -1,0 +1,96 @@
+/// Drawings by people you do not know.
+namespace bloody.html
+
+/// The drawing in `text` as a page may show it, or empty when there is none: with its shapes and colors when
+/// it holds nothing else, so that it can have the color of the text around it, and otherwise as a picture,
+/// in which nothing runs.
+pub fn clean_svg(text: str) -> str {
+    let from = find_or_end(text, "<svg", 0)
+    if from >= text.len() { return "" }
+    let svg = text[from..].clone()
+    let out = std.bytes.Bytes.with_capacity(svg.len())
+    if draws_shapes(mut out, svg) { return out.to_str() ?? "" }
+    let picture = std.bytes.Bytes.with_capacity(svg.len() * 2 + 64)
+    picture.push_str("<img src=\"data:image/svg+xml,")
+    // An address has to say which names the drawing uses.
+    if !svg.contains("xmlns=") { svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"${svg[4..]}" }
+    for i in 0..svg.len() {
+        let c = svg.byte(i)
+        if is_letter(c) || is_digit(c) || c == '-' || c == '.' || c == '_' || c == '/' || c == ':' || c == '=' || c == ' ' { picture.push_byte(c) } else {
+            picture.push_byte('%')
+            picture.push_hex(c.to_u64(), 2, std.enc.Case.Upper)
+        }
+    }
+    picture.push_str("\" alt=\"\" height=\"20\">")
+    picture.to_str() ?? ""
+}
+
+/// Writes `svg` when it holds nothing but shapes. Answers whether it does.
+priv fn draws_shapes(mut out: std.bytes.Bytes, svg: str) -> bool {
+    let open: Vec<str> = []
+    let at: u64 = 0
+    while at < svg.len() {
+        let lt = find_or_end(svg, "<", at)
+        out.push_str(svg[at..lt])
+        if lt >= svg.len() { return false }
+        if starts_at(svg, lt, "<!--") {
+            at = std.num.min(find_or_end(svg, "-->", lt + 4) + 3, svg.len())
+            continue
+        }
+        let closes = starts_at(svg, lt, "</")
+        let from = if closes { lt + 2 } else { lt + 1 }
+        let to = from
+        while to < svg.len() && !ends_name(svg.byte(to)) { to += 1 }
+        let name = svg[from..to].clone()
+        if !is_shape(name) { return false }
+        let attrs: Vec<Written> = []
+        let end = read_attrs(svg, to, mut attrs)
+        if end == 0 { return false }
+        at = end
+        if closes {
+            if open.len() == 0 || open[open.len() - 1] != name { return false }
+            open.truncate(open.len() - 1)
+            out.push_str("</$name>")
+            // What comes after the drawing is not part of it.
+            if open.len() == 0 { return true }
+            continue
+        }
+        if open.len() == 0 && name != "svg" { return false }
+        out.push_str("<$name")
+        for one in attrs {
+            if one.name == "class" { continue }
+            if !is_plain_attr(one) { return false }
+            push_flat(mut out, one.name, one.value)
+        }
+        let alone = svg.byte(end - 2) == '/'
+        out.push_str(if alone { "/>" } else { ">" })
+        if !alone { open.push(name) }
+    }
+    false
+}
+
+priv fn is_shape(name: str) -> bool {
+    match name {
+        "circle" | "clipPath" | "defs" | "ellipse" | "g" | "line" | "linearGradient" | "mask" | "path" | "polygon" | "polyline" | "radialGradient" | "rect" | "stop" | "svg" | "title" => true
+        _ => false
+    }
+}
+
+/// Whether the attribute of a shape says nothing but how it looks. It was read in lower case, in which HTML knows
+/// `viewBox` too.
+priv fn is_plain_attr(one: Written) -> bool {
+    let name = one.name
+    if name.starts_with("on") || name.contains("href") || name == "style" || (name == "id" && one.value.starts_with("bd")) { return false }
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        if !(is_letter(c) || is_digit(c) || c == '-' || c == ':' || c == '_') { return false }
+    }
+    let value = lower(one.value)
+    if value.contains("\\") { return false }
+    let at = find_or_end(value, "url(", 0)
+    while at < value.len() {
+        if !starts_at(value, at, "url(#") { return false }
+        at = find_or_end(value, "url(", at + 4)
+    }
+    true
+}
