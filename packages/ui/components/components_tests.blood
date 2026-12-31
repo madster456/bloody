@@ -601,3 +601,10 @@ test "the scripts know the usual words" {
     assert entries.len() == 26
     for entry in entries { assert known.contains(entry) }
 }
+
+test "types in other alphabets are drawn" {
+    for kind in ["组", "é", "…", "fn(é) -> 组", "Option<fn(u64) -> é", "Map<é, 组>"] {
+        assert html_of(":::fields[Name]\nname: $kind\n\n[Vec]: ./a.md\n:::\n").contains("name")
+        assert adoc_drawn(":::card{$kind}", "a.adoc").len() > 0 && adoc_drawn(":::card{title=\"a b\" $kind}", "a.adoc").len() > 0
+    }
+}

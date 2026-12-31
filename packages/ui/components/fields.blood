@@ -49,9 +49,13 @@ priv fn push_kind(mut out: std.bytes.Bytes, kind: str, links: Vec<TypeLink>) {
     while at < kind.len() {
         let end = at
         while end < kind.len() && is_name_byte(kind.byte(end)) { end += 1 }
+        if end == at {
+            at += 1
+            continue
+        }
         let word = kind[at..end]
         for l in links {
-            if end == at || (l.name != word && !word.ends_with(".${l.name}")) { continue }
+            if (l.name != word && !word.ends_with(".${l.name}")) { continue }
             push_code(mut out, kind[plain..at])
             out.push_str("<a href=\"")
             esc(mut out, l.url)
@@ -61,7 +65,7 @@ priv fn push_kind(mut out: std.bytes.Bytes, kind: str, links: Vec<TypeLink>) {
             plain = end
             break
         }
-        at = if end == at { at + 1 } else { end }
+        at = end
     }
     push_code(mut out, kind[plain..])
 }
@@ -249,7 +253,12 @@ priv fn read_fn(kind: str) -> FnKind {
     for i in 0..inside.len() {
         if inside.byte(i) == '<' { extra += 1 }
     }
-    read.returns = text[0..if extra < text.len() { text.len() - extra } else { text.len() }].clone()
+    let to = text.len()
+    while extra > 0 && to > 1 && text.byte(to - 1) == '>' {
+        to -= 1
+        extra -= 1
+    }
+    read.returns = text[0..to].clone()
     read
 }
 
