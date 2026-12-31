@@ -78,6 +78,7 @@ test('a repository is shown as a site', { skip: !built && 'the engine is not bui
   assert.match(html, /<h1[^>]*>Name<\/h1>/);
   assert.ok(html.includes(`https://github.com/o/n/blob/${COMMIT}/src/a.blood`) && html.includes(`https://raw.githubusercontent.com/o/n/${COMMIT}/a.png`));
   assert.ok(html.includes('href="/github.com/o/n/guide"') && html.includes('The project does not run this site.'));
+  assert.ok(html.includes('Own this project? <a href="/docs/your-repository">See how to customize it</a>'));
   assert.ok(!html.includes('EventSource') && !html.includes('bd:live'));
   assert.equal(reply.headers.get('x-robots-tag'), 'noindex, nofollow');
   assert.match(reply.headers.get('vercel-cdn-cache-control'), /max-age=300, stale-while-revalidate/);

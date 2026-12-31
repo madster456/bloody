@@ -256,7 +256,7 @@ priv fn source_line(repo: Repo) -> str {
     let name = bloody.html.escape("${repo.owner}/${repo.name}")
     let short = repo.commit[0..std.num.min(repo.commit.len(), 7)].clone()
     let about = "https://github.com/madster456/bloody/issues/new?title=${bloody.html.escape(repo.owner)}%2F${bloody.html.escape(repo.name)}%3A%20"
-    "<p class=\"repo-source\">Made by <a href=\"https://bloodydocs.com\">Bloody</a> from <a href=\"${bloody.html.escape(repo.url())}/tree/${bloody.html.escape(repo.commit)}\">$name</a> at <code>${bloody.html.escape(short)}</code>. The project does not run this site. <a href=\"$about\">Report a problem</a></p>"
+    "<p class=\"repo-own\">Own this project? <a href=\"/docs/your-repository\">See how to customize it</a></p>\n<p class=\"repo-source\">Made by <a href=\"https://bloodydocs.com\">Bloody</a> from <a href=\"${bloody.html.escape(repo.url())}/tree/${bloody.html.escape(repo.commit)}\">$name</a> at <code>${bloody.html.escape(short)}</code>. The project does not run this site. <a href=\"$about\">Report a problem</a></p>"
 }
 
 /// The theme's options as these sites have them.
