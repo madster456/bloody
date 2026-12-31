@@ -1,0 +1,30 @@
+namespace site
+
+test "the foot leads to the terms, the privacy page and pages that there are" {
+    let own = site.site()
+    let html = foot(own, no_pages(), bloody.Spot { url: "/" })
+    for url in ["/terms", "/privacy"] {
+        assert html.contains("href=\"$url\"")
+        assert route_of(url).updated.len() == 10
+    }
+    for (_, links) in foot_lists() {
+        for (_, url) in links {
+            if url.starts_with("https://") || url.starts_with("/docs") || url == "/templates" || url == "/tools/migrate" { continue }
+            assert route_of(url).url == url
+        }
+    }
+}
+
+test "the foot keeps to the part of a host that the site is in" {
+    let own = site.site()
+    own.root = "/part"
+    let html = foot(own, no_pages(), bloody.Spot { url: "/part/" })
+    assert html.contains("href=\"/part/terms\"") && html.contains("src=\"/part/art/name.png\"") && html.contains("href=\"https://blood-lang.org\"")
+}
+
+test "the pages about terms and privacy say who runs the site, and where to write" {
+    for page in [terms_page(), privacy_page()] {
+        assert page.text.contains("https://github.com/madster456)") && page.text.contains("/bloody/issues")
+        assert page.note.contains("site/legal.blood") && page.description.len() > 80 && page.description.len() <= 165
+    }
+}
