@@ -9,6 +9,7 @@ const WORDS = {
   ref: ({ repo, ref }) => [`${repo} has no ${escaped(ref)}`, ['There is no branch, tag or commit by this name.']],
   empty: ({ repo }) => [`${repo} is empty`, ['Its docs are here once it has a README or a folder of docs.']],
   none: ({ repo }) => [`${repo} has no docs yet`, ['They are made of its README and of the Markdown in a folder such as <code>docs</code>. It has neither.']],
+  unwanted: ({ repo }) => [`${repo} is not shown here`, ['Its owner asked us to leave it out. You can read it on GitHub.']],
   busy: () => ['GitHub is not answering right now', ['Too much was asked of it in a short time. Try again in a few minutes.']],
   slow: () => ['GitHub took too long', ['Try again in a moment.']],
   github: () => ['GitHub is not answering right now', ['Try again in a few minutes.']],

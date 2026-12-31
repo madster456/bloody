@@ -2,6 +2,7 @@
 import { onGitHub, readPath, rootOf } from './address.mjs';
 import { Docs, scripts } from './engine.mjs';
 import { GitHub, Sorry } from './github.mjs';
+import { isLeftOut } from './left-out.mjs';
 import { sorryPage } from './words.mjs';
 
 /** What the engine may answer with. Anything else would be a file of a stranger, and those stay on GitHub. */
@@ -24,14 +25,17 @@ export function policy(hashes) {
   ].join('; ');
 }
 
-/** Makes the function. `github` is for its tests. */
-export function makeHandler({ github = new GitHub({ token: process.env.GITHUB_TOKEN ?? '' }), now = Date.now, log = console.error } = {}) {
+/** Makes the function. `github`, `now`, `log` and `leftOut` are for its tests. */
+export function makeHandler({ github = new GitHub({ token: process.env.GITHUB_TOKEN ?? '' }), now = Date.now, log = console.error, leftOut = isLeftOut } = {}) {
   /** The docs by the address that was asked for, the latest used last, and what is being made. */
   const shelf = new Map();
   const making = new Map();
 
   async function made(asked) {
+    if (leftOut(asked.owner, asked.name)) throw new Sorry(404, 'unwanted');
     const about = await github.about(asked.owner, asked.name, asked.ref);
+    // An old name of it leads here too.
+    if (leftOut(about.owner, about.name)) throw new Sorry(404, 'unwanted');
     const root = rootOf(about.owner, about.name, asked.ref);
     const before = shelf.get(root);
     if (before?.docs && before.about.commit === about.commit) return { ...before, about, at: now() };
