@@ -35,6 +35,8 @@ Push both. The new look is there after about five minutes. When you still see th
 
 :::note
 With a `bloody.json`, your docs are the pages in that folder. The README is no longer one of them, so give the folder an `index.md`.
+
+Readers start there. When the `meta.json` leaves that page out of the sidebar, as for a front page, they start at the first page in the sidebar.
 :::
 
 | To change | Use |
@@ -61,8 +63,10 @@ Or [install Bloody](./quick-start.md) and run `bloody dev` in the repository. It
 
 These pages are at our address, and anybody can have theirs shown. So we run no code from a repository:
 
-- **Components of your own**, whether they are written in Blood, React or Vue. The text inside one is shown. Where there is none, a line says
-  what is missing.
+- **Components of your own**, whether they are written in Blood, React or Vue. The title and the text inside one are shown. Where there is no
+  text, a line says what is missing.
+- **Settings that are code.** [A site in Blood](./site-in-blood.md) has its name, logo and colors in `main.blood`, so its pages come in our
+  colors here. To bring yours back, keep a `bloody.json` with them in the same folder. Your own site does not read it.
 - **Pages and live views** that are made by code.
 - **Scripts, forms, embedded sites** and what `head` adds.
 
