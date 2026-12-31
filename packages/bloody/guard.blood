@@ -26,8 +26,8 @@ priv fn starts_in(url: str, folder: str) -> bool {
 }
 
 /// The site without anything that could act in a reader's name, or pass for something it is not: `untrusted` is
-/// set, `head` and all JSON-LD are gone, `banner`, `footer_html` and `logo` are cleaned, and of `style` only the
-/// theme's own custom properties are left. It takes no feedback, has no feeds, and offers programs nothing but its
+/// set, `head` and all JSON-LD are gone, `banner`, `footer_html` and `logo` are cleaned, and `style`
+/// sets the theme's custom properties and what is in the text of a page, and nothing around it. It takes no feedback, has no feeds, and offers programs nothing but its
 /// Markdown. The theme, the components and the routes are your program's, and stay as they are.
 pub fn Site.guarded(site: Site) -> Site {
     let out = Site { ..site.clone() }
@@ -36,7 +36,7 @@ pub fn Site.guarded(site: Site) -> Site {
     out.structured_data = ""
     out.publisher = Publisher {}
     out.logo = bloody.html.clean_svg(site.logo)
-    out.style = theme_values(site.style)
+    out.style = "${theme_values(site.style)}${page_rules(without_notes(site.style))}"
     out.banner = bloody.html.clean(site.banner)
     out.footer_html = bloody.html.clean(site.footer_html)
     out.links = safe_links(site.links)
