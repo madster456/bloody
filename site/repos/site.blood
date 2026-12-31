@@ -19,6 +19,8 @@ priv struct Docs {
     /// What they were made of: `bloody`, or the id of another tool.
     from: str = ""
     title: str = ""
+    /// Whether nobody chose what the site looks like.
+    plain: bool = false
     pages: u64 = 0
     /// Files that are needed with their text.
     wants: Vec<str> = []
@@ -58,6 +60,7 @@ priv fn make(repo: Repo, files: Vec<bloody.File>, others: Vec<str>) -> Docs {
         let all = files.clone()
         all.push(bloody.File { path: "${if folder.len() > 0 { "$folder/" } else { "" }}${bloody.settings.FILE}", text: "{}" })
         let own = make_own(repo, all, others, folder)
+        own.plain = true
         if own.pages > 0 { return own }
     }
     let given = bloody.migrate.Given.new(files.clone(), others.clone())
@@ -74,7 +77,7 @@ priv fn make(repo: Repo, files: Vec<bloody.File>, others: Vec<str>) -> Docs {
         options.title = repo.name.clone()
         made = bloody.migrate.site(given, tool, folder, options)
     }
-    let docs = Docs { repo: repo.clone(), from: tool.id(), wants: made.wants.clone(), files: settings_first(made.files) }
+    let docs = Docs { repo: repo.clone(), from: tool.id(), plain: true, wants: made.wants.clone(), files: settings_first(made.files) }
     settle(mut docs)
     docs
 }
@@ -152,7 +155,12 @@ priv fn under(path: str, folder: str) -> Option<str> {
 /// The site that `docs` are, at the address of the repository.
 priv fn described(docs: Docs) -> bloody.Site {
     let repo = docs.repo
-    let site = bloody.settings.make_guarded(docs.files, dressed).site
+    let site = if docs.plain { bloody.settings.make_guarded(docs.files, dressed_here).site } else { bloody.settings.make_guarded(docs.files, dressed).site }
+    if docs.plain {
+        // The typeface is that of bloodydocs.com, and is there already.
+        site.theme.style = site.theme.style.replace("url(\"../fonts/", "url(\"/fonts/")
+        for one in mut site.theme.settings { if one.name == "font" { one.value = "" } }
+    }
     if docs.from == "bloody" { site.home = .Some(bloody.Home { origin: site.origin.clone(), root: site.root.clone() }) }
     site.root = repo.root.clone()
     site.origin = ORIGIN.clone()
@@ -228,6 +236,14 @@ priv fn source_line(repo: Repo) -> str {
 priv fn dressed(options: bloody.ui.Options) -> bloody.ui.Options {
     let out = bloody.ui.Options { ..options.clone() }
     out.prefetch = false
+    out
+}
+
+/// The same, for a site whose looks nobody chose.
+priv fn dressed_here(options: bloody.ui.Options) -> bloody.ui.Options {
+    let out = dressed(options)
+    if out.sans.name.len() == 0 { out.sans = bloody.ui.Face.geist("/fonts/Geist.woff2") }
+    if out.mono.name.len() == 0 { out.mono = bloody.ui.Face.geist_mono("/fonts/GeistMono.woff2") }
     out
 }
 
