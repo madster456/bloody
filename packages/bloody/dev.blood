@@ -124,6 +124,8 @@ pub struct Server {
     priv shown: Vec<Shown>
     /// The names of the pictures that changed since the start, in order.
     priv pictures: Vec<str>
+    /// Whether a page listens for changes to it.
+    priv live: bool
 }
 
 /// A server for `site` that has read nothing yet.
@@ -151,7 +153,15 @@ pub fn Server.new(site: Site) -> Server {
         untold: [],
         shown: [],
         pictures: [],
+        live: true,
     }
+}
+
+/// A server for `site` whose answers go to readers: its pages do not listen for changes.
+pub fn Server.hosted(site: Site) -> Server {
+    let server = Server.new(site)
+    server.live = false
+    server
 }
 
 /// Does what `Server.refresh` says.
@@ -392,7 +402,7 @@ priv fn respond_watched(mut s: Server, target: str) -> Reply needs { std.sys.Fs,
     let query = bloody.html.find_or_end(target, "?", 0)
     let path = target[0..query].clone()
     // A server that keeps no connection open answers once, and the page asks again.
-    if path == EVENTS {
+    if path == EVENTS && s.live {
         let (page, rev) = listener_of(target)
         return text_reply(200, "text/event-stream", event_text(update_for(mut s, page, rev).json))
     }

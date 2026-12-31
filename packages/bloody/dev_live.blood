@@ -138,6 +138,7 @@ priv fn difference(old: Shown, new: Shown, pictures: Vec<str>) -> Option<str> {
 /// changes in it can be found.
 @overflow(wrap)
 priv fn document(mut s: Server, status: u64, html: str) -> Reply {
+    if !s.live { return text_reply(status, HTML, html.replace("<script>$RELOAD_SCRIPT</script>", "").replace(LIVE, "").replace(LIVE_END, "")) }
     if !html.contains(REV) { return text_reply(status, HTML, html) }
     let rev = std.bytes.Bytes.with_capacity(16)
     let pictures = s.pictures.len()
