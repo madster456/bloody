@@ -10,6 +10,7 @@ its release until you move it to another one.
 - [Docs for any repository](https://bloodydocs.com/repos): put `bloodydocs.com/` before the address of a public repository on GitHub and
   read its docs as a site, such as `bloodydocs.com/github.com/orhun/batatui`. A repository with docs for Bloody keeps its colors, its logo
   and its menu, those of nine other tools keep their sidebar, and any other is shown with its README and its folder of docs.
+  [Docs for your repository](https://bloodydocs.com/docs/your-repository) tells owners how to give theirs a look of its own.
 - For programs that show pages by people they do not know: `Site.guarded` in Blood renders a site without what could act in it, such as
   scripts, forms, and styles outside of the text. `bloody.html.clean` does so for a piece of HTML, `bloody.html.clean_svg` for a
   drawing, and `bloody.settings.make_guarded` for a `bloody.json` with its pages.
