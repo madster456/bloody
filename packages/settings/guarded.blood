@@ -17,6 +17,9 @@ pub fn make_guarded(files: Vec<bloody.File>, dress: fn(bloody.ui.Options) -> blo
     }
     let site = site_of(root, files)
     site.theme = bloody.ui.with(dress(safe_theme(theme_of(value_at(root, "theme")))))
+    // An address that is none is that of a site whose docs are at its top.
+    let base = site.base_url
+    if base.len() > 0 && (!base.starts_with("/") || base.starts_with("//") || base.contains("..") || !is_plain(base, "/._-")) { site.base_url = "" }
     made.site = site.guarded()
     made
 }
@@ -63,6 +66,11 @@ test "settings by a stranger are taken as far as they go" {
     assert made.site.title == "Name" && made.site.root == "/docs" && made.site.untrusted && made.site.head == ""
     assert made.site.stylesheet().contains("light-dark(#a00, #f44)") || made.site.stylesheet().contains("light-dark(#a00,#f44)")
     assert guarded_of("not json").problems.len() == 1
+}
+
+test "an address by a stranger stays on the site" {
+    for own in ["https://x.example", "//x.example", "/../a", "/a\\\"b", "docs"] { assert guarded_of("{ \"baseUrl\": \"$own\" }").site.base_url == "" }
+    assert guarded_of("{ \"baseUrl\": \"/docs/v1.2\" }").site.base_url == "/docs/v1.2"
 }
 
 test "a theme by a stranger writes no rules" {
