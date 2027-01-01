@@ -167,9 +167,18 @@ test "the playground is there unless it is turned off, and keeps no secret" {
     assert !without.contains("bd-oa-play") && !without.contains("bd-oa-data") && without.contains("curl")
     let script = play_script()
     for word in ["localStorage", "sessionStorage", "document.cookie", "indexedDB", "insertAdjacentHTML"] { assert !script.contains(word) && !SCRIPT.contains(word) }
-    assert script.contains("credentials: 'omit'") && script.contains("'text' : 'password'")
+    assert script.contains("credentials: 'omit'") && script.contains("text-security")
+    // It is a form in the page, which the page scrolls with.
+    assert !script.contains("showModal") && !STYLE.contains("html:has(")
     // Pages load what a playground needs when a reader opens one.
     assert SCRIPT.len() < 4000 && script.len() < 60000
+}
+
+test "code of the file's own does not follow the form" {
+    let api = PETS.replace("description: What is known of one animal.", "description: What is known.\n      x-codeSamples: [{lang: JavaScript, source: 'pets.get(7)'}]")
+    let html = pet_page(api, Options { samples: ["curl", "javascript"] })
+    assert html.contains("\"langs\":[\"curl\"]") && html.contains("data-of=\"request\"") && html.contains("data-of=\"answers\"")
+    assert pet_page(PETS, Options { samples: ["curl", "javascript"] }).contains("\"langs\":[\"curl\",\"javascript\"]")
 }
 
 test "a playground has the examples and the kinds of the file, and nothing in it ends its element" {
