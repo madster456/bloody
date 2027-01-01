@@ -85,7 +85,8 @@ priv struct Play {
     answers: Vec<Choice> = []
     /// What a good answer holds: `json`, `text`, `file` or `none`.
     answer: str
-    /// The languages of the code, as in `Options.samples`.
+    /// The languages whose code is made here, as in `Options.samples`. It follows what is filled in, and a
+    /// sample that the file has itself stays as it is.
     @std.Json(omit_empty: true)
     langs: Vec<str> = []
     @std.Json(omit_empty: true)
@@ -203,7 +204,7 @@ priv fn play_of(api: Api, op: Operation, servers: Vec<Server>, prefix: str) -> P
     let l = api.options.labels
     let play = Play {
         prefix: prefix.clone(), id: op.id.clone(), title: op.title.clone(), method: std.text.upper(op.method), path: op.path.clone(),
-        servers: servers.clone(), ways: doors_of(t, op, l), answer: answer_of(t, op), langs: api.options.samples.clone(), proxy: api.options.proxy.clone(),
+        servers: servers.clone(), ways: doors_of(t, op, l), answer: answer_of(t, op), langs: made_here(api.options.samples, own_codes(t, op)), proxy: api.options.proxy.clone(),
     }
     for p in parameters_of(t, op) {
         let w = Walk { way: .Sent, labels: l.clone() }

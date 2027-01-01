@@ -89,11 +89,11 @@ priv fn push_codes(mut out: std.bytes.Bytes, codes: Vec<Code>, group: str) {
 }
 
 /// Codes under one title, in the column beside an operation.
-priv fn push_examples(mut out: std.bytes.Bytes, title: str, codes: Vec<Code>, group: str) {
+priv fn push_examples(mut out: std.bytes.Bytes, title: str, codes: Vec<Code>, group: str, of: str) {
     if codes.len() == 0 { return }
     // One example that is called what the box is called needs no tab.
     let alone = if codes.len() == 1 && codes[0].label == title { " alone=true" } else { "" }
-    out.push_str(":::api-example{title=\"${title.replace("\"", "'")}\"$alone}\n")
+    out.push_str(":::api-example{title=\"${title.replace("\"", "'")}\" of=$of$alone}\n")
     push_codes(mut out, codes, group)
     out.push_str(":::\n\n")
 }
@@ -292,10 +292,8 @@ priv fn answer_codes(t: Tree, op: Operation) -> Vec<Code> {
     codes
 }
 
-/// The samples the file has itself, under `x-codeSamples`, and those made here for the languages it
-/// has none for.
-priv fn request_codes(api: Api, op: Operation, server: str) -> Vec<Code> {
-    let t = api.tree
+/// The samples the file has itself, under `x-codeSamples`.
+priv fn own_codes(t: Tree, op: Operation) -> Vec<Code> {
     let codes: Vec<Code> = []
     for key in ["x-codeSamples", "x-code-samples"] {
         for item in list_at(t, op.node, key) {
@@ -305,6 +303,27 @@ priv fn request_codes(api: Api, op: Operation, server: str) -> Vec<Code> {
             codes.push(Code { label: if label.len() > 0 { label } else { lang }, lang: if small == "shell" || small == "curl" { "sh" } else { small }, text: text_at(t, item, "source").trim().clone() })
         }
     }
+    codes
+}
+
+/// The languages of `names` that the file has no sample of its own for.
+priv fn made_here(names: Vec<str>, own: Vec<Code>) -> Vec<str> {
+    let left: Vec<str> = []
+    for name in names {
+        let (label, lang) = called_in(name)
+        let has = false
+        for one in own {
+            if one.lang == lang || std.text.lower(one.label) == std.text.lower(label) { has = true }
+        }
+        if !has { left.push(name.clone()) }
+    }
+    left
+}
+
+/// The samples of the file, and those made here for the languages it has none for.
+priv fn request_codes(api: Api, op: Operation, server: str) -> Vec<Code> {
+    let t = api.tree
+    let codes = own_codes(t, op)
     let body = follow(t, child(t, op.node, "requestBody"))
     let found = media_of(t, body)
     let media: Option<Media> = .None
@@ -316,14 +335,8 @@ priv fn request_codes(api: Api, op: Operation, server: str) -> Vec<Code> {
         media = .Some(one)
     }
     let request = request_of(t, op, server, media, sample)
-    for name in api.options.samples {
-        if code_in(name, request, op.id) is .Some(code) {
-            let has = false
-            for own in codes {
-                if own.lang == code.lang || std.text.lower(own.label) == std.text.lower(code.label) { has = true }
-            }
-            if !has { codes.push(code) }
-        }
+    for name in made_here(api.options.samples, codes) {
+        if code_in(name, request, op.id) is .Some(code) { codes.push(code) }
     }
     codes
 }
@@ -396,11 +409,11 @@ priv fn push_operation(mut out: std.bytes.Bytes, api: Api, op: Operation, doc: s
     out.push_str("::part[Examples]\n\n")
     if op.hook {
         let bodies = body_codes(t, op, l)
-        push_examples(mut out, if bodies.len() == 1 { l.body.clone() } else { l.example_bodies.clone() }, bodies, "")
+        push_examples(mut out, if bodies.len() == 1 { l.body.clone() } else { l.example_bodies.clone() }, bodies, "", "body")
     } else {
-        push_examples(mut out, l.example_request, request_codes(api, op, server), "api-code")
-        push_examples(mut out, l.example_bodies, body_codes(t, op, l), "")
-        push_examples(mut out, l.example_response, answer_codes(t, op), "")
+        push_examples(mut out, l.example_request, request_codes(api, op, server), "api-code", "request")
+        push_examples(mut out, l.example_bodies, body_codes(t, op, l), "", "body")
+        push_examples(mut out, l.example_response, answer_codes(t, op), "", "answers")
     }
 
     out.push_str("::part[Details]\n\n")

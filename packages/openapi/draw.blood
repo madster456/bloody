@@ -104,7 +104,7 @@ priv fn api_list(p: bloody.Props) -> str {
 priv fn api_example(p: bloody.Props) -> str {
     let title = p.attr("title")
     let out = std.bytes.Bytes.with_capacity(p.body.len() + 128)
-    out.push_str("<div class=\"bd-oa-example${if p.attr("alone") == "true" { " bd-oa-alone" } else { "" }}\" style=\"--bd-oa-title: ${title.len()}ch\"><p>")
+    out.push_str("<div class=\"bd-oa-example${if p.attr("alone") == "true" { " bd-oa-alone" } else { "" }}\"${if p.attr("of").len() > 0 { " data-of=\"${bloody.html.escape(p.attr("of"))}\"" } else { "" }} style=\"--bd-oa-title: ${title.len()}ch\"><p>")
     bloody.html.push_escaped(mut out, title)
     out.push_str("</p>\n")
     out.push_str(p.body)
@@ -234,7 +234,7 @@ priv fn api_request(p: bloody.Props) -> str {
     out.push_str("</code>")
     if line.deprecated { out.push_str("<span class=\"bd-oa-mark\">${bloody.html.escape(l.deprecated)}</span>") }
     if !line.hook { push_copy(mut out, l.copy_address, "$server${line.path}") }
-    if line.play.len() > 0 { out.push_str("<button type=\"button\" class=\"bd-oa-play\" aria-haspopup=\"dialog\">${bloody.icon("play")}${bloody.html.escape(l.panel.try_it)}</button>") }
+    if line.play.len() > 0 { out.push_str("<button type=\"button\" class=\"bd-oa-play\" aria-expanded=\"false\">${bloody.icon("play")}${bloody.html.escape(l.panel.try_it)}</button>") }
     out.push_str("</div>\n")
     for play in line.play {
         // As data, which a browser does not run. Without a `<` nothing in it can end the element.

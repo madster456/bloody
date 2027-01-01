@@ -411,14 +411,27 @@ priv const LANGUAGES: str = "curl javascript python go blood"
 
 /// The request `r` in the language `name`, or nothing when there is no good way to say it.
 priv fn code_in(name: str, r: Request, id: str) -> Option<Code> {
-    let (label, lang, text) = match name {
-        "curl" => ("curl", "sh", curl_code(r))
-        "javascript" => ("JavaScript", "js", javascript_code(r))
-        "python" => ("Python", "python", python_code(r))
-        "go" => ("Go", "go", go_code(r))
-        "blood" => ("Blood", "blood", blood_code(r, id))
-        _ => ("", "", "")
+    let text = match name {
+        "curl" => curl_code(r)
+        "javascript" => javascript_code(r)
+        "python" => python_code(r)
+        "go" => go_code(r)
+        "blood" => blood_code(r, id)
+        _ => ""
     }
     if text.len() == 0 { return .None }
+    let (label, lang) = called_in(name)
     .Some(Code { label, lang, text })
+}
+
+/// What the language `name` is called on a page, and what its code is colored as.
+priv fn called_in(name: str) -> (str, str) {
+    match name {
+        "curl" => ("curl", "sh")
+        "javascript" => ("JavaScript", "js")
+        "python" => ("Python", "python")
+        "go" => ("Go", "go")
+        "blood" => ("Blood", "blood")
+        _ => ("", "")
+    }
 }
