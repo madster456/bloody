@@ -38,6 +38,7 @@ pub const STYLE: str = r#"
 .bd-prose .bd-oa-example > .bd-code-tabs { margin: 0; }
 .bd-oa-example > .bd-code-tabs > .bd-code-bar { margin-inline-start: calc(var(--bd-oa-title, 8ch) + 1.25rem); font-size: 0.8125rem; }
 .bd-oa-example .bd-code-bar > button { padding-inline: 0.5625rem; }
+.bd-oa-alone .bd-code-bar > [role="tab"] { visibility: hidden; }
 
 /* The method and the address, as one strip */
 .bd-oa-request { display: flex; align-items: center; gap: 0.25rem 0.625rem; min-height: 2.75rem; margin: 0 0 1rem; padding: 0.3125rem 0.3125rem 0.3125rem 0.625rem; border: 1px solid var(--bd-line); border-radius: var(--bd-radius-card); background: var(--bd-raised); }

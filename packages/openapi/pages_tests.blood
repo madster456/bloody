@@ -156,6 +156,7 @@ test "a webhook is told from the side of who gets it" {
     let html = drawn(page_at(parse(PETS, "api", Options { playground: true }).files(), "api/webhooks/pet-found.md")).html
     assert html.contains("The API sends this request to your server.")
     assert !html.contains("curl") && !html.contains("bd-oa-play") && !html.contains("bd-oa-data") && html.contains("Rex")
+    assert html.contains("bd-oa-alone") && html.contains("<p>Body</p>")
 }
 
 test "the playground is there unless it is turned off, and keeps no secret" {

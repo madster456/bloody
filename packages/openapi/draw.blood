@@ -104,7 +104,7 @@ priv fn api_list(p: bloody.Props) -> str {
 priv fn api_example(p: bloody.Props) -> str {
     let title = p.attr("title")
     let out = std.bytes.Bytes.with_capacity(p.body.len() + 128)
-    out.push_str("<div class=\"bd-oa-example\" style=\"--bd-oa-title: ${title.len()}ch\"><p>")
+    out.push_str("<div class=\"bd-oa-example${if p.attr("alone") == "true" { " bd-oa-alone" } else { "" }}\" style=\"--bd-oa-title: ${title.len()}ch\"><p>")
     bloody.html.push_escaped(mut out, title)
     out.push_str("</p>\n")
     out.push_str(p.body)

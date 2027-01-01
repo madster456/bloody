@@ -91,7 +91,9 @@ priv fn push_codes(mut out: std.bytes.Bytes, codes: Vec<Code>, group: str) {
 /// Codes under one title, in the column beside an operation.
 priv fn push_examples(mut out: std.bytes.Bytes, title: str, codes: Vec<Code>, group: str) {
     if codes.len() == 0 { return }
-    out.push_str(":::api-example{title=\"${title.replace("\"", "'")}\"}\n")
+    // One example that is called what the box is called needs no tab.
+    let alone = if codes.len() == 1 && codes[0].label == title { " alone=true" } else { "" }
+    out.push_str(":::api-example{title=\"${title.replace("\"", "'")}\"$alone}\n")
     push_codes(mut out, codes, group)
     out.push_str(":::\n\n")
 }
@@ -393,7 +395,8 @@ priv fn push_operation(mut out: std.bytes.Bytes, api: Api, op: Operation, doc: s
 
     out.push_str("::part[Examples]\n\n")
     if op.hook {
-        push_examples(mut out, l.example_bodies, body_codes(t, op, l), "")
+        let bodies = body_codes(t, op, l)
+        push_examples(mut out, if bodies.len() == 1 { l.body.clone() } else { l.example_bodies.clone() }, bodies, "")
     } else {
         push_examples(mut out, l.example_request, request_codes(api, op, server), "api-code")
         push_examples(mut out, l.example_bodies, body_codes(t, op, l), "")
