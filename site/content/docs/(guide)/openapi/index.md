@@ -165,7 +165,7 @@ To have no playground, turn it off:
 The request goes from the reader's browser straight to your API. Browsers show a page the answers of another site only when that one allows it.
 So your API has to answer with these headers, and to the `OPTIONS` request that comes before most requests too:
 
-```http
+```text
 Access-Control-Allow-Origin: https://docs.example.com
 Access-Control-Allow-Methods: GET, POST, PATCH, DELETE
 Access-Control-Allow-Headers: Authorization, Content-Type
