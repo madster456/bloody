@@ -53,6 +53,9 @@ priv struct Walk {
     way: Way
     /// The schemas around this one that a `$ref` led to. One of them again is a loop.
     trail: Vec<u64> = []
+    /// The names of the schemas around this one, and those of them that came again inside themselves.
+    around: Vec<str> = []
+    again: Vec<str> = []
     /// How many more rows may be made. A large API can nest without end.
     left: u64 = 400
     /// The words the rows are told in.

@@ -1,0 +1,250 @@
+/// What the playground needs to know of an operation: what there is to fill in, and what the page shows
+/// in it. The script draws the form from it when a reader opens the playground, so a page holds only this.
+namespace bloody.openapi
+
+/// Something to fill in: a parameter, a body, or what is inside one.
+@derive(std.Json)
+priv struct Field {
+    name: str
+    /// `text`, `number`, `boolean`, `choice`, `file`, `list` of its only field, `object`, `map` whose values are
+    /// its only field, `forms` of which one counts, `mixed` for a word or a number, `any` for JSON, and
+    /// `again` for the field around it whose `id` is its `at`.
+    kind: str
+    /// The name of its schema, when something inside it is `again` the same.
+    @std.Json(omit_empty: true)
+    id: str = ""
+    @std.Json(omit_empty: true)
+    at: str = ""
+    required: bool = false
+    nullable: bool = false
+    /// The values of a `choice`, as JSON.
+    @std.Json(omit_empty: true)
+    choices: Vec<str> = []
+    @std.Json(omit_empty: true)
+    fields: Vec<Field> = []
+    /// What marks one of several forms: a property and its value.
+    @std.Json(omit_empty: true)
+    marks: Vec<Choice> = []
+}
+
+/// A parameter of the request.
+@derive(std.Json)
+priv struct Input {
+    /// `path`, `query`, `header` or `cookie`.
+    place: str
+    /// How a list or an object is written: `each`, `deep`, `label`, `matrix`, `json`, or what stands between its values.
+    list: str
+    /// What it holds at first, as JSON. Empty for one that is left out.
+    @std.Json(omit_empty: true)
+    value: str = ""
+    /// What it could hold, as JSON.
+    @std.Json(omit_empty: true)
+    hint: str = ""
+    field: Field
+}
+
+/// An example of the body: what it is called, and its value as JSON, or as it is for a `text`.
+@derive(std.Json)
+priv struct Filled {
+    @std.Json(omit_empty: true)
+    name: str = ""
+    value: str
+}
+
+/// An operation in the playground.
+@derive(std.Json)
+priv struct Play {
+    /// What the anchors of the operation start with.
+    @std.Json(omit_empty: true)
+    prefix: str = ""
+    /// Its place in addresses, which the code in Blood is called by.
+    id: str
+    title: str
+    method: str
+    path: str
+    servers: Vec<Server>
+    @std.Json(omit_empty: true)
+    ways: Vec<Door> = []
+    @std.Json(omit_empty: true)
+    inputs: Vec<Input> = []
+    /// What the body is sent as: `json`, `form`, `parts`, `text` or `file`. Empty without one.
+    @std.Json(omit_empty: true)
+    sends: str = ""
+    /// Its media type.
+    @std.Json(omit_empty: true)
+    media: str = ""
+    /// What there is to fill in of it. One at most.
+    @std.Json(omit_empty: true)
+    body: Vec<Field> = []
+    /// Whether there has to be one.
+    needed: bool = false
+    @std.Json(omit_empty: true)
+    samples: Vec<Filled> = []
+    /// The codes it can answer with, and what each means.
+    @std.Json(omit_empty: true)
+    answers: Vec<Choice> = []
+    /// What a good answer holds: `json`, `text`, `file` or `none`.
+    answer: str
+    /// The languages of the code, as in `Options.samples`.
+    @std.Json(omit_empty: true)
+    langs: Vec<str> = []
+    @std.Json(omit_empty: true)
+    proxy: str = ""
+}
+
+/// What there is to fill in for the schema `s`.
+priv fn field_of(t: Tree, s: Shape, name: str, mut w: Walk) -> Field {
+    let f = Field { name: name.clone(), kind: "any", nullable: can_be_null(t, s) }
+    if loops(s, w) {
+        if s.name.len() > 0 && w.around.contains(s.name) {
+            f.kind = "again"
+            f.at = s.name.clone()
+            if !w.again.contains(s.name) { w.again.push(s.name.clone()) }
+        }
+        return f
+    }
+    if w.left == 0 || w.trail.len() > DEEPEST { return f }
+    w.left -= 1
+    if is_file(t, s) {
+        f.kind = "file"
+        return f
+    }
+    for choice in choices_of(t, s) { f.choices.push(choice.value.clone()) }
+    if f.choices.len() > 0 {
+        f.kind = "choice"
+        return f
+    }
+    let depth = w.trail.len()
+    if s.named.len() == 0 { w.trail.push(0) }
+    for part in s.named { w.trail.push(part) }
+    let outer = w.around.len()
+    w.around.push(s.name.clone())
+    fill_field(mut f, t, s, mut w)
+    w.around.truncate(outer)
+    w.trail.truncate(depth)
+    if s.name.len() > 0 && w.again.contains(s.name) { f.id = s.name.clone() }
+    f
+}
+
+priv fn fill_field(mut f: Field, t: Tree, s: Shape, mut w: Walk) {
+    let properties = properties_of(t, s)
+    let forms = forms_of(t, s)
+    if forms.len() > 0 {
+        // Fields of its own beside several forms are more than a form can tell apart.
+        if properties.len() > 0 { return }
+        let plain = true
+        for form in forms {
+            let inner = shape_of(t, form)
+            let one = field_of(t, inner, if inner.name.len() > 0 { inner.name } else { kind_of(t, inner, w.labels) }, mut w)
+            let (property, value) = marked_with(t, s, form)
+            if property.len() > 0 && value.len() > 0 { one.marks.push(Choice { value: property, doc: value }) }
+            if one.kind != "text" && one.kind != "number" && one.kind != "boolean" { plain = false }
+            f.fields.push(one)
+        }
+        f.kind = if plain { "mixed" } else { "forms" }
+        if plain { f.fields = [] }
+        return
+    }
+    let types = types_of(t, s)
+    if types.len() > 1 {
+        if !types.contains("object") && !types.contains("array") { f.kind = "mixed" }
+        return
+    }
+    let kind = if types.len() > 0 { types[0].clone() } else if properties.len() > 0 { "object" } else { "" }
+    match kind {
+        "string" => f.kind = "text"
+        "integer" | "number" => f.kind = "number"
+        "boolean" => f.kind = "boolean"
+        "array" => {
+            let items = said(t, s, "items")
+            if items == 0 || t.nodes[items].kind != .Object || said(t, s, "prefixItems") > 0 { return }
+            f.kind = "list"
+            f.fields.push(field_of(t, shape_of(t, items), "", mut w))
+        }
+        "object" => {
+            if properties.len() == 0 {
+                let others = others_of(t, s)
+                if others == 0 { return }
+                f.kind = "map"
+                f.fields.push(field_of(t, shape_of(t, others), "", mut w))
+                return
+            }
+            f.kind = "object"
+            for property in properties {
+                let inner = shape_of(t, property)
+                let name = t.nodes[property].key
+                if said_flag(t, inner, "readOnly") { continue }
+                let one = field_of(t, inner, name, mut w)
+                one.required = is_required(t, s, name)
+                f.fields.push(one)
+            }
+        }
+        _ => ()
+    }
+}
+
+/// How a list or an object of the parameter is written, for the script.
+priv fn list_style(t: Tree, p: Parameter) -> str {
+    if p.media.len() > 0 { return "json" }
+    let style = text_at(t, p.node, "style")
+    if p.place == "path" && (style == "label" || style == "matrix") { return style }
+    if style == "deepObject" { return "deep" }
+    if p.place == "query" && explodes(t, p.node, "query") { return "each" }
+    match style {
+        "spaceDelimited" => " "
+        "pipeDelimited" => "|"
+        _ => ","
+    }
+}
+
+/// What the playground is given of `op`.
+priv fn play_of(api: Api, op: Operation, servers: Vec<Server>, prefix: str) -> Play {
+    let t = api.tree
+    let l = api.options.labels
+    let play = Play {
+        prefix: prefix.clone(), id: op.id.clone(), title: op.title.clone(), method: std.text.upper(op.method), path: op.path.clone(),
+        servers: servers.clone(), ways: doors_of(t, op, l), answer: answer_of(t, op), langs: api.options.samples.clone(), proxy: api.options.proxy.clone(),
+    }
+    for p in parameters_of(t, op) {
+        let w = Walk { way: .Sent, labels: l.clone() }
+        let field = field_of(t, shape_of(t, p.schema), p.name, mut w)
+        field.required = p.required
+        let text = bloody.html.squash(json_at(parameter_value(t, p), 1))
+        let shown = worth_showing(t, p)
+        play.inputs.push(Input { place: p.place.clone(), list: list_style(t, p), value: if shown { text.clone() } else { "" }, hint: if shown { "" } else { text }, field })
+    }
+    for answer in items_in(t, child(t, op.node, "responses")) {
+        let code = t.nodes[answer].key
+        if code.starts_with("x-") { continue }
+        let (line, _) = prose_parts(text_at(t, follow(t, answer), "description"))
+        let said = bloody.html.squash(bloody.html.unescape(bloody.html.strip_tags(line)))
+        play.answers.push(Choice { value: code.clone(), doc: if said.len() > 0 { said } else { status_name(code, l) } })
+    }
+    let holder = follow(t, child(t, op.node, "requestBody"))
+    let found = media_of(t, holder)
+    if found.len() == 0 { return play }
+    let media = found[likely_media(found)]
+    play.media = media.name.clone()
+    play.needed = flag_at(t, holder, "required")
+    let samples = examples_of(t, media.node, media.schema, .Sent)
+    let sample: Option<Tree> = if samples.len() > 0 { .Some(copied(samples[0].value, 1)) } else { .None }
+    play.sends = match payload_of(t, media, sample) {
+        .Json(_) => "json"
+        .Form(_) => "form"
+        .Multipart(_) => "parts"
+        .Text(_) => "text"
+        .File => "file"
+        .None => ""
+    }
+    if play.sends == "file" || play.sends == "" { return play }
+    for one in samples {
+        let value = one.value
+        let name = if one.summary.len() > 0 { one.summary.clone() } else { one.name.clone() }
+        play.samples.push(Filled { name, value: if play.sends == "text" && is_leaf(value, 1) { value.nodes[1].text.clone() } else { json_at(value, 1) } })
+    }
+    if play.sends != "text" {
+        let w = Walk { way: .Sent, labels: l.clone() }
+        play.body.push(field_of(t, shape_of(t, media.schema), "", mut w))
+    }
+    play
+}

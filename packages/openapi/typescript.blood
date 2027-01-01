@@ -1,0 +1,118 @@
+/// A schema as types of TypeScript, to copy from the page.
+namespace bloody.openapi
+
+/// The types that are still to be written: the name of each, and its schema.
+priv struct Types {
+    way: Way
+    names: Vec<str> = []
+    places: Vec<u64> = []
+    /// How many more fields may be written.
+    left: u64 = 600
+}
+
+/// `name` as the name of a type.
+priv fn type_name(name: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(name.len())
+    let start = true
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        let letter = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_'
+        let digit = b >= '0' && b <= '9'
+        if !letter && !(digit && out.len() > 0) {
+            start = true
+            continue
+        }
+        out.push_byte(if start && b >= 'a' && b <= 'z' { b - 32 } else { b })
+        start = false
+    }
+    let done = out.to_str() ?? ""
+    if done.len() > 0 { done } else { "Body" }
+}
+
+/// The type of the schema at `at`: its name when a `$ref` leads to it, and what it is otherwise.
+priv fn type_at(t: Tree, at: u64, depth: u64, mut w: Types) -> str {
+    if at == 0 || t.nodes[at].kind != .Object { return "unknown" }
+    let s = shape_of(t, at)
+    let empty = if can_be_null(t, s) { " | null" } else { "" }
+    if s.named.len() == 0 || s.name.len() == 0 { return "${type_of(t, s, depth, mut w)}$empty" }
+    let name = type_name(s.name)
+    if !w.names.contains(name) {
+        w.names.push(name.clone())
+        w.places.push(at)
+    }
+    "$name$empty"
+}
+
+priv fn in_list(kind: str) -> str { if kind.contains(" ") && !kind.starts_with("{") || kind.contains(" | ") { "($kind)[]" } else { "$kind[]" } }
+
+/// What the schema `s` is, without `null`.
+priv fn type_of(t: Tree, s: Shape, depth: u64, mut w: Types) -> str {
+    if depth > 12 { return "unknown" }
+    if is_file(t, s) { return "Blob" }
+    let words: Vec<str> = []
+    for choice in choices_of(t, s) { words.push(choice.value.clone()) }
+    if words.len() > 0 { return std.text.join(words, " | ") }
+    let properties = properties_of(t, s)
+    for form in forms_of(t, s) {
+        let one = type_at(t, form, depth + 1, mut w)
+        if !words.contains(one) { words.push(one) }
+    }
+    if words.len() > 0 {
+        let any = std.text.join(words, " | ")
+        return if properties.len() > 0 { "${fields_type(t, s, depth, mut w)} & ($any)" } else { any }
+    }
+    for kind in types_of(t, s) {
+        words.push(match kind[0..] {
+            "integer" | "number" => "number"
+            "string" | "boolean" => kind.clone()
+            "array" => in_list(type_at(t, said(t, s, "items"), depth + 1, mut w))
+            "object" => fields_type(t, s, depth, mut w)
+            _ => "unknown"
+        })
+    }
+    if words.len() == 0 { return if properties.len() > 0 { fields_type(t, s, depth, mut w) } else { "unknown" } }
+    std.text.join(words, " | ")
+}
+
+/// An object with its fields, or a map.
+priv fn fields_type(t: Tree, s: Shape, depth: u64, mut w: Types) -> str {
+    let others = others_of(t, s)
+    let properties = properties_of(t, s)
+    if properties.len() == 0 { return "Record<string, ${if others > 0 { type_at(t, others, depth + 1, mut w) } else { "unknown" }}>" }
+    let pad = "  ".repeat(depth)
+    let out = "{\n"
+    for property in properties {
+        let inner = shape_of(t, property)
+        if w.way == .Sent && said_flag(t, inner, "readOnly") { continue }
+        if w.way == .Answered && said_flag(t, inner, "writeOnly") { continue }
+        if w.left == 0 { break }
+        w.left -= 1
+        let name = t.nodes[property].key
+        let doc = bloody.html.squash(said_text(t, inner, "description")).replace("*/", "* /")
+        if said_flag(t, inner, "deprecated") { doc = "@deprecated${if doc.len() > 0 { " $doc" } else { "" }}" }
+        if doc.len() > 0 { out.push("$pad  /** $doc */\n") }
+        out.push("$pad  ${if is_word(name) { name.clone() } else { json_quoted(name) }}${if is_required(t, s, name) { "" } else { "?" }}: ${type_at(t, property, depth + 1, mut w)};\n")
+    }
+    if others > 0 { out.push("$pad  [name: string]: unknown;\n") }
+    out.push("$pad}")
+    out
+}
+
+/// The schema at `at` and every one it names, as types.
+priv fn typescript_of(t: Tree, at: u64, way: Way) -> str {
+    if at == 0 { return "" }
+    let w = Types { way }
+    let first = type_at(t, at, 0, mut w)
+    let out = ""
+    if w.names.len() == 0 || first != w.names[0] { out = "export type Body = $first;\n" }
+    let i: u64 = 0
+    while i < w.names.len() && i < 80 {
+        let s = shape_of(t, w.places[i])
+        let text = type_of(t, s, 0, mut w)
+        if out.len() > 0 { out.push("\n") }
+        let plain = text.starts_with("{") && text.ends_with("}") && forms_of(t, s).len() == 0
+        out.push(if plain { "export interface ${w.names[i]} $text\n" } else { "export type ${w.names[i]} = $text;\n" })
+        i += 1
+    }
+    out
+}
