@@ -5,6 +5,8 @@
   </picture>
 </h1>
 
+[![Listed on Built with Blood](https://builtwithblood.com/badge/madster456/bloody)](https://builtwithblood.com/p/madster456/bloody)
+
 Bloody is the docs framework built on [Blood](https://github.com/anomalyco/blood): a headless core, and a docs UI that you can take, change
 or replace. You write Markdown or AsciiDoc and say what your site is in a settings file, and it builds a folder of static files.
 
