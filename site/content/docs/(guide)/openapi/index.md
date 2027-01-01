@@ -141,12 +141,14 @@ let options = bloody.openapi.Options { tags: ["reference"] }
 
 ## The playground [#let-readers-send-requests]
 
-Each operation has a "Try it" button. It opens a form for the whole request, with the examples of the file filled in, beside the code of that
-request and a place for the answer. Nothing is sent until the reader presses Send. [Try one](shelter/pets/add-pet.md).
+Each operation has a "Try it" button beside its address. It opens a form for the whole request right there in the page, with the examples of the
+file filled in. The code beside it follows what is typed, and the answer comes where the example of one was. Nothing is sent until the reader
+presses Send. [Try one](shelter/pets/add-pet.md).
 
 - The fields follow the file: a list for the values of an `enum`, items that can be added and removed, a field for a file, and the forms of a
-  `oneOf` to choose from. A body can be written as JSON too.
-- The code changes with the form, in the languages of `samples`.
+  `oneOf` to choose from. What is left empty is not sent. A body can be written as JSON too.
+- The code changes with the form, in the languages of `samples`. Code of your own from `x-codeSamples` stays as you wrote it.
+- Ctrl and Enter, or ⌘ and Enter on a Mac, send from any field. Enter alone does so only for `GET` and `HEAD`, which change nothing.
 - The answer comes with its status, time, size and headers. JSON is laid out, a picture is shown, and other files can be saved.
 
 The request is a real one. If your API has a test server, name that one in `server`, or list it in the file, and readers can choose.

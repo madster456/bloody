@@ -15,7 +15,8 @@ its release until you move it to another one.
   scripts, forms, and styles outside of the text. `bloody.html.clean` does so for a piece of HTML, `bloody.html.clean_svg` for a
   drawing, and `bloody.settings.make_guarded` for a `bloody.json` with its pages.
 - A [playground](https://bloodydocs.com/docs/openapi#let-readers-send-requests) for APIs, in place of the "Try it" panel: a form for the whole request with lists, files, forms to choose from and
-  JSON, the code of that request in five languages as it changes, and the answer with its headers. It loads when a reader opens it.
+  JSON. It opens in the page, under the address. The page's own code follows what is typed, and the answer with its headers comes where
+  the example of one was. It loads when a reader opens it.
 - `proxy` in `openapi`, `Options.proxy` in Blood: an address of your own that requests of the playground go through, for an API that does not
   let a site call it.
 - The fields of a body in the pages of an API can be copied as TypeScript, and filtered by name when there are many.
@@ -29,7 +30,7 @@ its release until you move it to another one.
   that readers should not call from your docs. It sends nothing until somebody presses Send.
 - The pages of an API have a new look: the request in a bar with its address to copy, limits and examples of a field as small tags, methods
   in their colors in the lists and the sidebar, and every example in one kind of box.
-- In `PanelLabels`, `list_hint` and `object_hint` are gone. There are new words, such as `code`, `add` and `remove`.
+- In `PanelLabels`, `list_hint` and `object_hint` are gone. There are new words, such as `add`, `remove` and `clear`.
 
 ### Fixed
 
