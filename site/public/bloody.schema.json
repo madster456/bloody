@@ -1979,14 +1979,6 @@
               "type": "string",
               "default": "Choose one"
             },
-            "code": {
-              "type": "string",
-              "default": "Code"
-            },
-            "language": {
-              "type": "string",
-              "default": "Language"
-            },
             "copy": {
               "type": "string",
               "default": "Copy"
@@ -2047,9 +2039,9 @@
               "type": "string",
               "default": "It goes through {1}."
             },
-            "before": {
+            "clear": {
               "type": "string",
-              "default": "The answer appears here."
+              "default": "Clear"
             },
             "fillIn": {
               "type": "string",
