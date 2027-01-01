@@ -761,9 +761,13 @@
           "type": "boolean"
         },
         "playground": {
-          "description": "Whether a page has a panel that fills in a request and sends it from the reader's browser.",
-          "default": false,
+          "description": "Whether each operation has a button that opens the playground: a form for the whole request, its code, and the answer. Requests go from the reader's browser.",
+          "default": true,
           "type": "boolean"
+        },
+        "proxy": {
+          "description": "A program of yours that passes on what the playground sends, for an API that does not allow your site to call it: an address with {url} in it, such as https://proxy.example.com/?url={url}. It sees all that readers send, keys too.",
+          "type": "string"
         },
         "publish": {
           "description": "Publishes the description of the API as JSON, for programs and agents, at the address of its first page with .json at the end. What starts with x- in the file is left out, unless the pages show it.",
@@ -1641,19 +1645,27 @@
         },
         "exampleRequest": {
           "type": "string",
-          "default": "Example request"
+          "default": "Request"
         },
         "exampleBodies": {
           "type": "string",
-          "default": "Example bodies"
+          "default": "Bodies"
         },
         "exampleResponse": {
           "type": "string",
-          "default": "Example response"
+          "default": "Response"
         },
         "copyAddress": {
           "type": "string",
           "default": "Copy the address"
+        },
+        "filter": {
+          "type": "string",
+          "default": "Filter fields"
+        },
+        "copyTypes": {
+          "type": "string",
+          "default": "Copy as TypeScript"
         },
         "body": {
           "type": "string",
@@ -1967,13 +1979,49 @@
               "type": "string",
               "default": "Choose one"
             },
-            "listHint": {
+            "code": {
               "type": "string",
-              "default": "Values with commas between them"
+              "default": "Code"
             },
-            "objectHint": {
+            "language": {
               "type": "string",
-              "default": "An object as JSON"
+              "default": "Language"
+            },
+            "copy": {
+              "type": "string",
+              "default": "Copy"
+            },
+            "close": {
+              "type": "string",
+              "default": "Close"
+            },
+            "asForm": {
+              "type": "string",
+              "default": "Form"
+            },
+            "asJson": {
+              "type": "string",
+              "default": "JSON"
+            },
+            "add": {
+              "type": "string",
+              "default": "Add {1}"
+            },
+            "remove": {
+              "type": "string",
+              "default": "Remove {1}"
+            },
+            "addItem": {
+              "type": "string",
+              "default": "Add an item"
+            },
+            "addEntry": {
+              "type": "string",
+              "default": "Add"
+            },
+            "entryName": {
+              "type": "string",
+              "default": "Name"
             },
             "noCookies": {
               "type": "string",
@@ -1993,7 +2041,15 @@
             },
             "sendsForReal": {
               "type": "string",
-              "default": "Your browser sends this for real. What you type stays on this page."
+              "default": "Your browser sends this for real. What you type is kept nowhere but in this tab."
+            },
+            "through": {
+              "type": "string",
+              "default": "It goes through {1}."
+            },
+            "before": {
+              "type": "string",
+              "default": "The answer appears here."
             },
             "fillIn": {
               "type": "string",

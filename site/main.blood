@@ -99,7 +99,7 @@ pub fn main() -> u8 needs { bloody.System } {
     whole.routes.push(site.templates_route())
     whole.style.push(bloody.reference.STYLE)
     bloody.openapi.add(mut whole, "openapi/shelter.yaml", "(guide)/openapi/shelter", bloody.openapi.Options { icon: "", tags: ["reference"], publish: false })
-    bloody.openapi.add(mut whole, "openapi/site.yaml", "(guide)/openapi/this-site", bloody.openapi.Options { per: .Tag, icon: "", playground: true })
+    bloody.openapi.add(mut whole, "openapi/site.yaml", "(guide)/openapi/this-site", bloody.openapi.Options { per: .Tag, icon: "" })
     try { site.build_samples()? } catch {
         bloody.Error { path, message } => {
             std.sys.Stdio.eprintln("bloody: samples: $path: $message")
