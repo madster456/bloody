@@ -22,7 +22,8 @@ pub const STYLE: str = r#"
   .bd-oa { grid-template: "top side" auto "rest side" 1fr / minmax(0, 1fr) minmax(0, 27rem); column-gap: 3rem; }
   .bd-oa-top { grid-area: top; margin-bottom: 1.25rem; }
   .bd-oa-rest { grid-area: rest; }
-  .bd-oa-side { grid-area: side; align-self: start; position: sticky; top: calc(var(--bd-top) + var(--bd-bar) + 1rem); max-height: calc(100vh - var(--bd-top) - var(--bd-bar) - 2rem); margin: 0; overflow-y: auto; scrollbar-width: thin; }
+  .bd-oa-side { grid-area: side; align-self: start; position: sticky; top: calc(var(--bd-top) + var(--bd-bar) + 1rem); max-height: calc(100vh - var(--bd-top) - var(--bd-bar) - 2rem); margin: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .bd-oa-side:is(:hover, :focus-within) { scrollbar-color: var(--bd-active) transparent; }
   .bd-oa-side pre { max-height: 38vh; }
 }
 @container bd-panel (min-width: 80rem) {
@@ -176,11 +177,12 @@ html:has(.bd-oa-panel[open]) { overflow: hidden; }
 .bd-oa-to:focus-within { border-color: var(--bd-muted); }
 .bd-oa-to > code { flex: 1 1 0; min-width: 0; overflow-x: auto; font: 400 0.8125rem/2rem var(--bd-font-mono); white-space: nowrap; scrollbar-width: none; }
 .bd-oa-panel .bd-oa-server { flex: 0 1 auto; width: auto; max-width: 45%; height: 2rem; padding: 0; field-sizing: content; border: 0; background: none; color: var(--bd-muted); font: 400 0.8125rem/1.5 var(--bd-font-mono); }
+.bd-oa-server + code { margin-inline-start: -0.5rem; }
 .bd-oa-panel .bd-oa-server:focus { color: var(--bd-ink); outline: none; }
 .bd-oa-send { flex: none; min-width: 4.25rem; height: 2rem; padding: 0 1rem; border: 0; border-radius: var(--bd-radius-control); background: var(--bd-accent-fill); color: var(--bd-accent-ink); font: 500 0.8125rem/1 var(--bd-font-sans); cursor: pointer; }
 .bd-oa-send:hover { background: color-mix(in srgb, var(--bd-accent-fill) 88%, var(--bd-ink)); }
 .bd-oa-panel .bd-oa-wrong { flex: none; margin: 0.625rem 1.125rem 0; color: var(--bd-danger); font-size: 0.8125rem; }
-.bd-oa-halves { display: grid; flex: 1; grid-template: "left code" minmax(0, 1fr) "left answer" minmax(0, 1.15fr) / minmax(0, 1fr) minmax(0, 1.05fr); min-height: 0; margin-top: 0.875rem; border-top: 1px solid var(--bd-line); }
+.bd-oa-halves { display: grid; flex: 1; grid-template: "left code" fit-content(46%) "left answer" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.05fr); min-height: 0; margin-top: 0.875rem; border-top: 1px solid var(--bd-line); }
 .bd-oa-halves:not(:has(> .bd-oa-made)) { grid-template: "left answer" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.05fr); }
 .bd-oa-left { grid-area: left; padding: 1.125rem; overflow-y: auto; overscroll-behavior: contain; border-inline-end: 1px solid var(--bd-line); scrollbar-width: thin; scrollbar-color: var(--bd-active) transparent; }
 .bd-oa-made { grid-area: code; }
@@ -262,7 +264,7 @@ html:has(.bd-oa-panel[open]) { overflow: hidden; }
   .bd-oa-panel-head { height: 3.25rem; padding-inline: 1rem 0.5rem; }
   .bd-oa-panel-head .bd-oa-drop, .bd-oa-drop { width: 2.5rem; height: 2.5rem; margin-block: -0.5rem; }
   .bd-oa-to { flex-wrap: wrap; margin-inline: 1rem; padding: 0.4375rem 0.4375rem 0.4375rem 0.625rem; }
-  .bd-oa-to > code { flex: 1 0 60%; }
+  .bd-oa-to > code { flex: 1 0 60%; margin-inline-start: 0; font-size: 1rem; }
   .bd-oa-panel .bd-oa-server { flex: 1 1 50%; max-width: none; }
   .bd-oa-to > .bd-oa-pick { flex: 1 1 50%; }
   .bd-oa-send { min-width: 5.5rem; height: 2.5rem; font-size: 0.875rem; }
@@ -274,6 +276,9 @@ html:has(.bd-oa-panel[open]) { overflow: hidden; }
   .bd-oa-left, .bd-oa-made, .bd-oa-answer { grid-area: 1 / 1; }
   .bd-oa-left { padding: 1rem; border: 0; }
   .bd-oa-made + .bd-oa-answer { border: 0; }
+  .bd-oa-view-head > h3 { display: none; }
+  .bd-oa-view-head { padding-inline-start: 1rem; }
+  .bd-oa-facts-line { margin-inline-end: auto; }
   .bd-oa-halves:not([data-shown="request"]) > .bd-oa-left, .bd-oa-halves:not([data-shown="code"]) > .bd-oa-made, .bd-oa-halves:not([data-shown="answer"]) > .bd-oa-answer { display: none; }
   /* Smaller, and a phone draws the page larger for as long as someone types */
   .bd-oa-panel :is(input, textarea) { font-size: 1rem !important; }
