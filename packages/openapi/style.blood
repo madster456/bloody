@@ -325,15 +325,26 @@ pub const SCRIPT: str = r#"
       doc.body.append(one);
     });
   }
+  function open(play, again) {
+    play.dataset.busy = '';
+    playground().then(function () { window.bloodyPlay.open(play, again); }).catch(function (e) { console.error(e); }).then(function () { delete play.dataset.busy; });
+  }
+  // The page was loaded again for a playground that is newer than it was
+  var left = history.state && history.state.bdTry;
+  if (left) {
+    history.replaceState(Object.assign({}, history.state, { bdTry: undefined }), '');
+    all('.bd-oa-play', doc).some(function (play) {
+      var one = JSON.parse(play.closest('.bd-oa-request').nextElementSibling.textContent);
+      if (one.method + ' ' + one.path !== left) return false;
+      open(play, true);
+      return true;
+    });
+  }
   doc.addEventListener('pointerover', function (e) { if (e.target.closest && e.target.closest('.bd-oa-play')) playground().catch(function () {}); });
 
   doc.addEventListener('click', function (e) {
     var play = e.target.closest && e.target.closest('.bd-oa-play');
-    if (play) {
-      play.dataset.busy = '';
-      playground().then(function () { window.bloodyPlay.open(play); }).catch(function (e) { console.error(e); }).then(function () { delete play.dataset.busy; });
-      return;
-    }
+    if (play) return open(play);
     var copy = e.target.closest && e.target.closest('.bd-oa-copy[data-copy]');
     if (!copy) return;
     var text = copy.dataset.copy;

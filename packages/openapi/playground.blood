@@ -1227,9 +1227,15 @@ priv const PLAY_FORM: str = r##"
     };
   }
 
-  core.open = function (button) {
+  core.open = function (button, again) {
     var strip = button.closest('.bd-oa-request'), data = strip.nextElementSibling, at = location.pathname + (data ? data.textContent : '');
     if (!data || !strip.isConnected) return;
+    // The site was published anew since this page was loaded. This form is for the new page, and opens there
+    if (!again && (window.bloodyOld || {}).playground) {
+      var one = JSON.parse(data.textContent);
+      history.replaceState(Object.assign({}, history.state, { bdTry: one.method + ' ' + one.path }), '');
+      return location.reload();
+    }
     if (!kept[at]) kept[at] = new Panel(JSON.parse(data.textContent), data.dataset.words ? JSON.parse(data.dataset.words) : {}, strip);
     kept[at].open(button);
   };
