@@ -61,7 +61,9 @@ export function choose(files, limits = LIMITS) {
       if (/^public\//.test(rest)) return 0;
       if (page) return SAMPLES.test(home + rest.split('/')[0] + '/') && home === '' ? 0 : 5;
       if (/(?:^|\/)meta\.json$/.test(rest)) return 8;
-      return !rest.includes('/') && /\.(?:svg|css|html|json)$/i.test(rest) ? 7 : 0;
+      // The description of an API lies beside the settings, or in a folder that says what it is.
+      if (/^(?:(?:openapi|api|specs?)\/)?[^/]+\.(?:json|ya?ml)$/i.test(rest)) return 7;
+      return !rest.includes('/') && /\.(?:svg|css|html)$/i.test(rest) ? 7 : 0;
     }
     if (settings.some((one) => one.path === path)) return 9;
     if (!path.includes('/')) return /^(?:package\.json|summary\.md)$/i.test(path) ? 8 : /^readme\.(?:md|markdown)$/i.test(path) ? 8 : TOP.test(path) || PAGE.test(path) ? 3 : 0;

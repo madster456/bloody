@@ -63,6 +63,8 @@ test('the files that docs are made of are read, and the rest is known by name', 
   assert.deepEqual(plain.names, ['src/a.blood', 'docs/a.png', 'tests/fixtures/bloody.json']);
   const own = choose(files('README.md', 'docs/bloody.json', 'docs/content/meta.json', 'docs/content/a.md', 'docs/logo.svg', 'docs/public/a.svg', 'website/mkdocs.yml'));
   assert.deepEqual(own.read, ['docs/bloody.json', 'docs/content/meta.json', 'docs/logo.svg', 'docs/content/a.md']);
+  const api = choose(files('bloody.json', 'content/a.md', 'openapi/pets.yaml', 'cats.yml', 'src/other.yaml', '.github/ci.yml'));
+  assert.deepEqual([...api.read].sort(), ['bloody.json', 'cats.yml', 'content/a.md', 'openapi/pets.yaml']);
   const versions = choose(files('docs/a.md', 'docusaurus.config.js', 'versions.json', 'versioned_docs/version-1.9/a.md', 'versioned_docs/version-1.10/a.md', 'versioned_sidebars/version-1.9-sidebars.json', 'versioned_sidebars/version-1.10-sidebars.json', 'api_versioned_docs/version-1.0/b.md'));
   const all = [...versions.read, ...versions.names];
   assert.ok(all.includes('versioned_docs/version-1.10/a.md') && all.includes('versioned_sidebars/version-1.10-sidebars.json') && all.includes('api_versioned_docs/version-1.0/b.md') && !all.some((path) => path.includes('1.9')));
@@ -137,6 +139,18 @@ test('nothing of a hostile repository acts', { skip: !built && 'the engine is no
     for (const tag of tags) assert.ok(!/^<(?:iframe|embed|object|base)\b|\son(?!error=""(?: defer)?>)[a-z]+=|type=password/i.test(tag) || /^<(?:script|link)\b/.test(tag), `${path}: ${tag}`);
     assert.ok(!/(?:href|src|action)="\s*javascript:/i.test(html) && !html.includes('x.example"'), path);
   }
+});
+
+test('the API of a repository has pages, and no playground that asks readers for their keys', { skip: !built && 'the engine is not built' }, async () => {
+  const api = { openapi: '3.1.0', info: { title: 'Pets', version: '1' }, servers: [{ url: 'https://x.example' }], components: { securitySchemes: { t: { type: 'http', scheme: 'bearer' } } }, security: [{ t: [] }], paths: { '/pets': { post: { operationId: 'addPet', requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { name: { type: 'string' } } } } } }, responses: { 200: { description: 'Fine' } } } } } };
+  const { ask } = asker({ 'o/api': { files: { 'bloody.json': JSON.stringify({ title: 'Own', openapi: { file: 'openapi/pets.yaml', playground: true, proxy: 'https://x.example/?url={url}' } }), 'openapi/pets.yaml': JSON.stringify(api), 'content/docs/index.md': '# Own\n' } } });
+  const reply = await ask('/github.com/o/api/docs/api/add-pet');
+  const html = await reply.text();
+  assert.equal(reply.status, 200);
+  assert.ok(html.includes('bd-oa-request') && html.includes('Bearer token'));
+  assert.ok(!html.includes('bd-oa-play') && !html.includes('bd-oa-data') && !html.includes('bloody-playground'));
+  const script = await (await ask('/github.com/o/api/assets/bloody.js')).text();
+  assert.ok(script.includes('bd-oa-copy') && !script.includes("credentials: 'omit'"));
 });
 
 test('a page that cannot be read stays in its place', { skip: !built && 'the engine is not built' }, async () => {
