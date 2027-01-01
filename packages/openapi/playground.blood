@@ -1,9 +1,9 @@
-/// The playground: a window that fills in a request, shows it as code, sends it and shows the answer.
+/// The playground: a form in the page that fills in a request, shows it as code, sends it and shows the answer.
 namespace bloody.openapi
 
 /// The script of the playground, as readers get it: with the English words in it, and without what is
 /// there for the people who read it here. Pages in other languages bring their own words.
-priv fn play_script() -> str { slim("$PLAY_REQUEST$PLAY_WINDOW").replace("USUAL_WORDS", script_labels(Labels {})) }
+priv fn play_script() -> str { slim("$PLAY_REQUEST$PLAY_FORM").replace("USUAL_WORDS", script_labels(Labels {})) }
 
 /// `script` without the lines that are comments, and without the space that lines start with.
 priv fn slim(script: str) -> str {
@@ -321,19 +321,20 @@ priv const PLAY_REQUEST: str = r##"
   }
 
   return {
-    Num: Num, parse: parse, pretty: pretty, line: line, isLeaf: isLeaf, leaf: leaf, empty: empty, isFile: isFile, bare: bare, request: request,
+    Num: Num, parse: parse, pretty: pretty, line: line, isLeaf: isLeaf, leaf: leaf, joined: joined, empty: empty, isFile: isFile, bare: bare, request: request,
     langs: { curl: ['curl', curl], javascript: ['JavaScript', javascript], python: ['Python', python], go: ['Go', go], blood: ['Blood', blood] },
   };
 })();
 "##
 
-/// The window. It sends nothing until a reader presses Send, and what is typed is in the page's memory
-/// only: it is there again on the next page, and gone when the tab is closed or loaded anew.
-priv const PLAY_WINDOW: str = r##"
+/// The form. It opens in the page, where the address of the operation stands, and sends nothing until a reader
+/// presses Send. What is typed is in the page's memory only: it is there again on the next page, and gone when
+/// the tab is closed or loaded anew.
+priv const PLAY_FORM: str = r##"
 (function (core) {
   'use strict';
   if (core.open) return;
-  var doc = document, Num = core.Num, USUAL = USUAL_WORDS, kept = {}, secrets = {}, shown = null, serial = 0;
+  var doc = document, Num = core.Num, USUAL = USUAL_WORDS, kept = {}, secrets = {}, shown = [], serial = 0;
 
   function make(tag, name, text) {
     var el = doc.createElement(tag);
@@ -357,6 +358,13 @@ priv const PLAY_WINDOW: str = r##"
     button.addEventListener('click', press);
     return button;
   }
+  function adder(words, press, label) {
+    var button = make('button', 'bd-oa-add');
+    button.append(icon(PLUS), words);
+    if (label) button.setAttribute('aria-label', label);
+    button.addEventListener('click', press);
+    return button;
+  }
   function copier(label, text) {
     var button = tool('bd-oa-copy', label, COPY, function () {
       navigator.clipboard.writeText(text()).then(function () {
@@ -376,11 +384,7 @@ priv const PLAY_WINDOW: str = r##"
   function choice(label, options, value, change) {
     var box = make('span', 'bd-oa-pick'), select = make('select');
     select.setAttribute('aria-label', label);
-    options.forEach(function (one) {
-      var option = make('option', '', one[1]);
-      option.value = one[0];
-      select.append(option);
-    });
+    options.forEach(function (one) { select.append(new Option(one[1], one[0])); });
     select.value = value;
     select.addEventListener('change', function () { change(select.value); });
     box.append(select);
@@ -392,28 +396,56 @@ priv const PLAY_WINDOW: str = r##"
     input.setAttribute('autocapitalize', 'off');
     return input;
   }
+  function focus(el) {
+    var to = el.matches('button') ? el : el.querySelector('input, select, textarea, button');
+    if (to) to.focus();
+  }
 
-  // ---- Colors for code, in the classes of the page's own
+  // ---- Code as the page's own code boxes have it: in lines, with their classes for colors
 
   var WORDS = {
-    javascript: /^(const|new|await|if|throw|true|false|null)$/, python: /^(import|True|False|None)$/,
-    go: /^(package|import|func|if|else|nil|return|defer|var)$/, blood: /^(pub|fn|let|needs|fails|move)$/, json: /^(true|false|null)$/,
+    javascript: /^(const|new|await|if|throw)$/, python: /^(import)$/, go: /^(package|import|func|if|return|defer|var)$/,
+    blood: /^(pub|fn|let|needs|fails|move)$/, json: /^$/,
   };
-  function paint(text, lang) {
-    var out = doc.createDocumentFragment(), from = 0, hit, find = /\/\/.*|r(#+)"[^]*?"\1|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|[A-Za-z_][\w]*/g;
-    if (text.length > 40000) { out.append(text); return out; }
+  var PIECES = /\/\/.*|r(#+)"[^]*?"\1|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|[A-Za-z_]\w*|[{}()[\],.:;]+|[=<>?&|!+\\-]+/g;
+  var SHELL = /'[^']*'(?:\\''[^']*')*|-{1,2}[A-Za-z][\w-]*|[A-Za-z_]\w*|\\/g;
+  function pieces(text, lang) {
+    if (!WORDS[lang] && lang !== 'curl' || text.length > 40000) return [['', text]];
+    var out = [], from = 0, hit, find = lang === 'curl' ? SHELL : PIECES;
+    find.lastIndex = 0;
     while ((hit = find.exec(text))) {
-      var word = hit[0], first = word.charAt(0), name = '', after = text.charAt(find.lastIndex);
-      if (first === '/') name = lang === 'curl' || lang === 'json' || lang === 'python' ? '' : 'tk-c';
-      else if (/["'`]/.test(first) || hit[1]) name = lang === 'json' && after === ':' ? 'tk-p' : 'tk-s';
-      else if (/[-\d]/.test(first)) name = 'tk-n';
-      else if (WORDS[lang] && WORDS[lang].test(word)) name = 'tk-k';
-      else if (after === '(') name = 'tk-f';
-      if (!name) continue;
-      out.append(text.slice(from, hit.index), make('span', name, word));
+      var word = hit[0], at = word.charAt(0), name = '', after = text.charAt(find.lastIndex);
+      if (lang === 'curl') name = at === "'" ? 'tk-s' : at === '-' ? 'tk-p' : at === '\\' ? 'tk-x' : word === 'curl' ? 'tk-f' : '';
+      else if (at === '/') name = lang === 'python' || lang === 'json' ? '' : 'tk-c';
+      else if (/["'`]/.test(at) || hit[1]) name = lang === 'json' && after === ':' ? 'tk-p' : 'tk-s';
+      else if (/\d/.test(word) && /[-\d]/.test(at) || /^(true|false|null|True|False|None|nil)$/.test(word)) name = 'tk-n';
+      else if (/\w/.test(at)) name = WORDS[lang].test(word) ? 'tk-k' : after === '(' ? 'tk-f' : /^[A-Z]/.test(word) ? 'tk-t' : '';
+      else name = /[{}()[\],.:;]/.test(at) ? 'tk-u' : 'tk-x';
+      if (from < hit.index) out.push(['', text.slice(from, hit.index)]);
+      out.push([name, word]);
       from = find.lastIndex;
     }
-    out.append(text.slice(from));
+    out.push(['', text.slice(from)]);
+    return out;
+  }
+  // `same` has lines of the page by their text: one that says the same stays the line it is
+  function lines(text, lang, same) {
+    var out = doc.createDocumentFragment(), line = [], words = '';
+    function end() {
+      var known = same && same.get(words), el = known ? known.cloneNode(true) : make('span', 'bd-line');
+      if (!known) line.forEach(function (one) { el.append(one[0] ? make('span', one[0], one[1]) : one[1]); });
+      if (out.firstChild) out.append('\n');
+      out.append(el);
+      line = [];
+      words = '';
+    }
+    pieces(text, lang).forEach(function (piece) {
+      piece[1].split('\n').forEach(function (part, i) {
+        if (i) end();
+        if (part) { line.push([piece[0], part]); words += part; }
+      });
+    });
+    end();
     return out;
   }
 
@@ -477,49 +509,60 @@ priv const PLAY_WINDOW: str = r##"
     });
     return at;
   }
+  // What takes one line. Left empty, it is not sent
+  function isShort(field) { return /^(text|number|mixed|boolean|choice)$/.test(field.kind); }
 
-  // ---- The form. `slot` is `{get, set}`, and each part draws itself anew when what is in it changes
+  // ---- The rows of the form: a name, and beside it the field for it. What is inside an object or a list has
+  // rows of its own under that, one step further in. `slot` is `{name, depth, get, set}`. Its `loose` says that
+  // it can be empty, and then it is `undefined`
 
-  function Form(s, say) {
+  function Form(say) {
     var ui = this;
     ui.changed = function () {};
 
-    // A name, its type and what can be done with it, over the field for it
-    ui.row = function (name, kind, needed, control, actions, said) {
-      var row = make('div', 'bd-oa-field'), head = make('div', 'bd-oa-field-head'), field = control && (control.matches('input, select, textarea') ? control : control.querySelector(':scope > :is(input, select, textarea)'));
-      var label = make(field ? 'label' : 'span', said ? 'bd-oa-name bd-oa-said' : 'bd-oa-name', name);
-      if (field) { field.id = 'bd-play-' + (++serial); label.htmlFor = field.id; }
-      else if (control) { label.id = 'bd-play-' + (++serial); control.setAttribute('role', 'group'); control.setAttribute('aria-labelledby', label.id); }
+    ui.row = function (name, kind, needed, control, action, depth, said) {
+      var row = make('div', 'bd-oa-field'), cells = make('div', 'bd-oa-cells'), value = make('div', 'bd-oa-value'), id = 'bd-play-' + (++serial);
+      var nest = control && control.classList.contains('bd-oa-nest'), head = nest ? control.head : control;
+      var input = head && (head.matches('input, select, textarea') ? head : head.querySelector('input, select, textarea'));
+      var key = make(input ? 'label' : 'span', 'bd-oa-key');
+      key.append(make('span', said ? 'bd-oa-name bd-oa-said' : 'bd-oa-name', name));
+      key.id = id + '-name';
+      if (input) { input.id = key.htmlFor = id; input.removeAttribute('aria-label'); }
+      if (nest) { control.setAttribute('role', 'group'); control.setAttribute('aria-labelledby', key.id); }
       if (needed) {
         var star = make('span', 'bd-oa-star', '*');
         star.title = say('required');
-        label.append(star);
-        if (field) field.required = true;
+        key.append(star);
+        if (input) input.required = true;
       }
-      head.append(label, make('span', 'bd-oa-kind', kind || ''));
-      (actions || []).forEach(function (a) { head.append(a); });
-      row.append(head);
-      if (control) row.append(control);
+      if (head) value.append(head);
+      if (kind) value.append(make('span', 'bd-oa-kind', kind));
+      if (action) value.append(action);
+      cells.append(key, value);
+      row.append(cells);
+      if (nest) row.append(control);
+      row.style.setProperty('--bd-oa-in', depth || 0);
       return row;
     };
+    function below(slot) { return slot.depth === undefined ? 0 : slot.depth + 1; }
 
     function type(field) {
       var names = { text: 'string', choice: 'enum', map: 'object', mixed: 'any' };
-      if (field.kind === 'list') return field.fields[0].kind === 'any' ? 'array' : type(field.fields[0]) + '[]';
+      if (field.kind === 'list') return field.fields[0].kind === 'any' || !type(field.fields[0]) ? 'array' : type(field.fields[0]) + '[]';
       if (field.kind === 'forms') return '';
       return names[field.kind] || field.kind;
     }
     ui.type = type;
 
-    function text(slot, number, hint) {
+    function text(slot, number) {
       var v = slot.get(), many = typeof v === 'string' && v.indexOf('\n') >= 0, input = plain(make(many ? 'textarea' : 'input'));
       if (many) input.rows = Math.min(10, v.split('\n').length + 1);
       // Not `type=number`, which takes a value away that it does not like, without a word
       if (number) input.inputMode = 'decimal';
       input.value = v === undefined ? '' : core.leaf(v);
-      if (hint) input.placeholder = hint;
+      if (slot.hint) input.placeholder = slot.hint;
       input.addEventListener('input', function () {
-        slot.set(slot.mixed ? guess(input.value) : number ? new Num(input.value.trim()) : input.value);
+        slot.set(!input.value && slot.loose ? undefined : slot.mixed ? guess(input.value) : number ? new Num(input.value.trim()) : input.value);
         ui.changed();
       });
       input.wrong = function () {
@@ -533,14 +576,15 @@ priv const PLAY_WINDOW: str = r##"
     function guess(words) { return /^-?(0|[1-9]\d*)(\.\d+)?$/.test(words) ? new Num(words) : words === 'true' ? true : words === 'false' ? false : words; }
 
     function pick(slot, values) {
-      var select = make('select'), now = slot.get();
-      if (slot.loose) select.append(new Option(say(slot.needed ? 'choose' : 'not_sent'), ''));
-      values.forEach(function (json) { select.append(new Option(json.charAt(0) === '"' ? JSON.parse(json) || '""' : json, json)); });
-      select.value = now === undefined ? '' : core.pretty(now);
-      select.addEventListener('change', function () { slot.set(select.value ? core.parse(select.value) : undefined); ui.changed(); });
+      var options = values.map(function (json) { return [json, json.charAt(0) === '"' ? JSON.parse(json) || '""' : json]; }), now = slot.get();
+      if (slot.loose) options.unshift(['', say(slot.needed ? 'choose' : 'not_sent')]);
+      var box = choice(slot.name, options, now === undefined ? '' : core.pretty(now), function (to) {
+        slot.set(to ? core.parse(to) : undefined);
+        select.toggleAttribute('data-empty', !to);
+        ui.changed();
+      }), select = box.firstChild;
+      select.toggleAttribute('data-empty', !select.value);
       select.wrong = function () { return slot.needed && slot.get() === undefined ? say('fill_in', slot.name) : ''; };
-      var box = make('span', 'bd-oa-pick bd-oa-wide');
-      box.append(select);
       return box;
     }
 
@@ -560,7 +604,8 @@ priv const PLAY_WINDOW: str = r##"
       area.rows = Math.min(10, area.value.split('\n').length);
       area.addEventListener('input', function () {
         bad = '';
-        try { slot.set(core.parse(area.value)); } catch (e) { bad = e.message; }
+        if (slot.loose && !area.value.trim()) slot.set(undefined);
+        else try { slot.set(core.parse(area.value)); } catch (e) { bad = e.message; }
         ui.changed();
       });
       area.wrong = function () { return bad ? say('not_json', slot.name, bad) : ''; };
@@ -568,106 +613,104 @@ priv const PLAY_WINDOW: str = r##"
     }
 
     function list(field, slot) {
-      var box = make('div', 'bd-oa-nest'), one = field.fields[0];
+      var box = make('div', 'bd-oa-nest'), one = field.fields[0], depth = below(slot);
       function draw(to) {
         box.textContent = '';
         slot.get().forEach(function (_, i) {
-          var inside = { name: slot.name + '[' + i + ']', get: function () { return slot.get()[i]; }, set: function (v) { slot.get()[i] = v; } };
-          box.append(ui.row(String(i + 1), type(one), false, ui.control(one, inside), [tool('bd-oa-drop', say('remove', inside.name), CROSS, function () {
+          var inside = { name: slot.name + '[' + i + ']', depth: depth, get: function () { return slot.get()[i]; }, set: function (v) { slot.get()[i] = v; } };
+          box.append(ui.row(String(i + 1), type(one), false, ui.control(one, inside), tool('bd-oa-drop', say('remove', inside.name), CROSS, function () {
             slot.get().splice(i, 1);
             draw(i);
             ui.changed();
-          })]));
+          }), depth));
         });
-        var more = make('button', 'bd-oa-add');
-        more.append(icon(PLUS), say('add_item'));
-        more.addEventListener('click', function () { slot.get().push(first(one)); draw(slot.get().length - 1); ui.changed(); });
+        var more = adder(say('add_item'), function () { slot.get().push(first(one)); draw(slot.get().length - 1); ui.changed(); }), end = make('div', 'bd-oa-field bd-oa-more');
         more.wrong = function () { return slot.needed && !slot.get().length ? say('fill_in', slot.name) : ''; };
-        box.append(more);
+        end.style.setProperty('--bd-oa-in', depth);
+        end.append(more);
+        box.append(end);
         if (to !== undefined) focus(box.children[to] || more);
       }
       draw();
       return box;
     }
-    function focus(el) { var to = el.matches('button') ? el : el.querySelector('input, select, textarea, button'); if (to) to.focus(); }
 
-    // The fields of an object. Those that it can do without are there once a reader adds them
     function object(field, slot) {
-      var box = make('div', 'bd-oa-nest');
-      function draw(to) {
-        var all = slot.get(), known = (field.fields || []).map(function (f) { return f.name; }), found;
-        box.textContent = '';
-        function row(f) {
-          var has = all.has(f.name), inside = { name: f.name, asks: f.required, get: function () { return slot.get().get(f.name); }, set: function (v) { slot.get().set(f.name, v); } }, actions = [];
-          if (!f.required) actions.push(has
-            ? tool('bd-oa-drop', say('remove', f.name), CROSS, function () { slot.get().delete(f.name); draw(f.name); ui.changed(); })
-            : tool('bd-oa-drop', say('add', f.name), PLUS, function () { put(f); draw(f.name); ui.changed(); }));
-          var el = ui.row(f.name, type(f), f.required, has ? ui.control(f, inside) : null, actions);
-          if (!has) el.classList.add('bd-oa-absent');
-          if (f.name === to) found = el;
-          box.append(el);
-        }
-        // In the order of the schema, whatever order the reader adds them in
-        function put(f) {
-          var before = new Map(slot.get()), now = slot.get();
-          before.set(f.name, first(f));
-          now.clear();
-          known.forEach(function (name) { if (before.has(name)) { now.set(name, before.get(name)); before.delete(name); } });
-          before.forEach(function (v, name) { now.set(name, v); });
-        }
-        (field.fields || []).forEach(function (f) {
-          if (f.required && !all.has(f.name)) put(f);
-          row(f);
-        });
-        all.forEach(function (_, name) { if (known.indexOf(name) < 0) row({ name: name, kind: 'any' }); });
-        if (found) focus(found);
+      var box = make('div', 'bd-oa-nest'), depth = below(slot), known = (field.fields || []).map(function (f) { return f.name; });
+      // In the order of the schema, whatever order a reader fills it in
+      function put(name, v) {
+        var now = slot.get(), before = new Map(now);
+        before.set(name, v);
+        now.clear();
+        known.forEach(function (one) { if (before.has(one)) { now.set(one, before.get(one)); before.delete(one); } });
+        before.forEach(function (held, one) { now.set(one, held); });
       }
-      draw();
+      function row(f) {
+        var el, there = slot.get().has(f.name) || isShort(f), inside = {
+          name: f.name, depth: depth, asks: f.required, loose: !f.required, get: function () { return slot.get().get(f.name); },
+          set: function (v) { if (v === undefined) slot.get().delete(f.name); else if (slot.get().has(f.name)) slot.get().set(f.name, v); else put(f.name, v); },
+        };
+        function again() { var now = row(f); el.replaceWith(now); focus(now); ui.changed(); }
+        if (there) el = ui.row(f.name, type(f), f.required, ui.control(f, inside), f.required || isShort(f) ? null : tool('bd-oa-drop', say('remove', f.name), CROSS, function () { inside.set(undefined); again(); }), depth);
+        else el = ui.row(f.name, type(f), false, adder(say('add_entry'), function () { inside.set(first(f)); again(); }, say('add', f.name)), null, depth);
+        return el;
+      }
+      (field.fields || []).forEach(function (f) {
+        if (f.required && !slot.get().has(f.name)) put(f.name, first(f));
+        box.append(row(f));
+      });
+      slot.get().forEach(function (_, name) { if (known.indexOf(name) < 0) box.append(row({ name: name, kind: 'any' })); });
       return box;
     }
 
     function map(field, slot) {
-      var box = make('div', 'bd-oa-nest'), one = field.fields[0];
+      var box = make('div', 'bd-oa-nest'), one = field.fields[0], depth = below(slot);
       function draw(to) {
         box.textContent = '';
         slot.get().forEach(function (_, name) {
-          var inside = { name: name, get: function () { return slot.get().get(name); }, set: function (v) { slot.get().set(name, v); } };
-          box.append(ui.row(name, type(one), false, ui.control(one, inside), [tool('bd-oa-drop', say('remove', name), CROSS, function () { slot.get().delete(name); draw(''); ui.changed(); })]));
+          var inside = { name: name, depth: depth, get: function () { return slot.get().get(name); }, set: function (v) { slot.get().set(name, v); } };
+          box.append(ui.row(name, type(one), false, ui.control(one, inside), tool('bd-oa-drop', say('remove', name), CROSS, function () { slot.get().delete(name); draw(''); ui.changed(); }), depth));
         });
-        var line = make('div', 'bd-oa-new'), input = plain(make('input')), more = make('button', 'bd-oa-add');
+        var end = make('div', 'bd-oa-field bd-oa-new'), cells = make('div', 'bd-oa-cells'), value = make('div', 'bd-oa-value'), input = plain(make('input', 'bd-oa-key'));
         input.placeholder = say('entry_name');
         input.setAttribute('aria-label', say('entry_name'));
-        more.append(icon(PLUS), say('add_entry'));
         function add() {
           if (!input.value) { input.focus(); return; }
           if (!slot.get().has(input.value)) slot.get().set(input.value, first(one));
           draw(input.value);
           ui.changed();
         }
-        more.addEventListener('click', add);
-        input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); add(); } });
-        line.append(input, more);
-        box.append(line);
-        if (to) focus(box.children[Array.from(slot.get().keys()).indexOf(to)]);
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); add(); } });
+        end.style.setProperty('--bd-oa-in', depth);
+        value.append(adder(say('add_entry'), add));
+        cells.append(input, value);
+        end.append(cells);
+        box.append(end);
+        if (to) focus(box.children[Array.from(slot.get().keys()).indexOf(to)].querySelector('.bd-oa-value'));
         else if (to === '') input.focus();
       }
       draw();
       return box;
     }
 
+    // One of several forms: which one stands beside the name, and its fields under it
     function forms(field, slot) {
-      var box = make('div', 'bd-oa-forms'), at = formOf(field, slot.get());
+      var box = make('div', 'bd-oa-nest'), inside = make('div'), at = formOf(field, slot.get()), alone = slot.depth === undefined;
+      var which = choice(say('one_of'), field.fields.map(function (f, i) { return [String(i), f.name || type(f) || String(i + 1)]; }), String(at), function (to) {
+        at = Number(to);
+        slot.set(marked(field.fields[at], first(field.fields[at])));
+        draw();
+        ui.changed();
+      });
       function draw() {
-        box.textContent = '';
-        box.append(choice(slot.name || say('body'), field.fields.map(function (f, i) { return [String(i), f.name || type(f) || String(i + 1)]; }), String(at), function (to) {
-          at = Number(to);
-          slot.set(marked(field.fields[at], first(field.fields[at])));
-          draw();
-          box.querySelector('select').focus();
-          ui.changed();
-        }), ui.control(field.fields[at], slot));
+        var form = field.fields[at], control = ui.control(form, slot);
+        inside.textContent = '';
+        inside.append(control.classList.contains('bd-oa-nest') ? control : ui.row(form.name || type(form), type(form), false, control, null, below(slot)));
       }
       draw();
+      if (alone) box.append(ui.row(say('one_of'), '', false, which, null, 0, true));
+      else box.head = which;
+      box.append(inside);
       return box;
     }
 
@@ -676,9 +719,9 @@ priv const PLAY_WINDOW: str = r##"
       if (v !== undefined && !fits(field, v)) return json(slot);
       if (core.isFile(field)) return file(slot, field.kind === 'list');
       switch (field.kind) {
-        case 'text': return text(slot, false, slot.hint);
-        case 'number': return text(slot, true, slot.hint);
-        case 'mixed': slot.mixed = true; return text(slot, false, slot.hint);
+        case 'text': return text(slot);
+        case 'number': return text(slot, true);
+        case 'mixed': slot.mixed = true; return text(slot);
         case 'boolean': return pick(slot, ['true', 'false']);
         case 'choice': return pick(slot, field.choices);
         case 'list': return list(field, slot);
@@ -690,10 +733,11 @@ priv const PLAY_WINDOW: str = r##"
     };
   }
 
-  // ---- The window of one operation
+  // ---- The playground of one operation. It takes the place of the strip with the address, which comes back
+  // when it is closed. The code beside it follows what is typed, and the answer comes where the examples are
 
-  function Panel(play, words) {
-    var all = Object.assign({}, USUAL, words), panel = this, el = make('dialog', 'bd-oa-panel');
+  function Panel(play, words, strip) {
+    var all = Object.assign({}, USUAL, words), panel = this, el = make('form', 'bd-oa-panel'), here = null;
     function say(name, one, two) { return all[name].split('{1}').join(one).split('{2}').join(two); }
     (play.body || []).concat((play.inputs || []).map(function (input) { return input.field; })).forEach(function (field) { link(field, {}); });
     var api = JSON.stringify(play.servers), s = panel.held = {
@@ -701,7 +745,7 @@ priv const PLAY_WINDOW: str = r##"
       inputs: (play.inputs || []).map(function (input) { return input.value ? core.parse(input.value) : undefined; }),
       secret: function (key, part) { return secrets[api + key.name + (part || '')] || ''; },
     };
-    var samples = play.samples || [], lang = (play.langs || [])[0], ui = new Form(s, say), mode = 'form';
+    var samples = play.samples || [], ui = new Form(say), mode = 'form';
     function fill(sample) {
       if (play.sends === 'text') { s.text = sample ? sample.value : ''; return; }
       s.raw = undefined;
@@ -711,76 +755,79 @@ priv const PLAY_WINDOW: str = r##"
     }
     fill(samples[0]);
 
-    // The bar: where the request goes
-    var head = make('header', 'bd-oa-panel-head'), title = make('h2', '', play.title), form = make('form'), bar = make('div', 'bd-oa-to'), send = make('button', 'bd-oa-send');
-    title.id = 'bd-play-' + (++serial);
-    el.setAttribute('aria-labelledby', title.id);
-    form.noValidate = true;
-    head.append(title, tool('bd-oa-drop', say('close'), CROSS, function () { el.close(); }));
-    var TONES = { GET: 'bd-oa-method bd-oa-reads', HEAD: 'bd-oa-method bd-oa-reads', POST: 'bd-oa-method bd-oa-adds', PUT: 'bd-oa-method bd-oa-changes', PATCH: 'bd-oa-method bd-oa-changes', DELETE: 'bd-oa-method bd-oa-removes' };
-    bar.append(make('span', TONES[play.method] || 'bd-oa-method', play.method));
+    // The strip, as it was, with what sends the request in place of what opened this
+    var bar = make('div', 'bd-oa-to'), address = make('code'), send = make('button', 'bd-oa-send'), name = make('span', '', say('send')), copy = strip.querySelector('.bd-oa-copy');
+    el.setAttribute('aria-label', play.title);
+    el.noValidate = true;
+    bar.append(strip.querySelector('.bd-oa-method').cloneNode(true), address);
+    if (strip.querySelector('.bd-oa-mark')) bar.append(strip.querySelector('.bd-oa-mark').cloneNode(true));
+    if (copy) bar.append(copier(copy.getAttribute('aria-label'), function () { return core.request(s).url; }));
+    send.type = 'submit';
+    send.append(name, make('kbd', '', (/Mac|iP/.test(navigator.platform) ? '\u2318' : 'Ctrl') + ' \u21b5'));
+    send.lastChild.setAttribute('aria-hidden', 'true');
+    bar.append(send, tool('bd-oa-drop', say('close'), CROSS, function () { if (ready()) panel.close(true); }));
+    function broken(to, text) {
+      text.split('/').forEach(function (part, i) {
+        if (i) to.append('/', make('wbr'));
+        to.append(part);
+      });
+    }
+    function where() {
+      var base = make('span', 'bd-oa-base');
+      address.textContent = '';
+      broken(base, s.server.trim().replace(/\/+$/, ''));
+      address.append(base);
+      play.path.split(/(\{[^{}]*\})/).forEach(function (part, i) {
+        if (!(i % 2)) { broken(address, part); return; }
+        var at = (play.inputs || []).findIndex(function (input) { return input.place === 'path' && '{' + input.field.name + '}' === part; }), v = s.inputs[at];
+        address.append(make('var', '', core.empty(v) ? part : core.joined(v, ',')));
+      });
+    }
+
+    var fold = make('div', 'bd-oa-fold'), sheet = make('div');
+    fold.append(sheet);
+    el.append(bar, fold);
+    function part(title, tools) {
+      var section = make('div', 'bd-oa-part'), top = make('div', 'bd-oa-part-head'), h = make('span', 'bd-oa-part-name', title);
+      h.id = 'bd-play-' + (++serial);
+      section.setAttribute('role', 'group');
+      section.setAttribute('aria-labelledby', h.id);
+      top.append(h);
+      (tools || []).forEach(function (t) { top.append(t); });
+      section.append(top);
+      sheet.append(section);
+      return section;
+    }
+
+    // Where it goes
     var server;
     if (play.servers.length > 1) {
       var box = choice(say('server'), play.servers.map(function (one) { return [one.url, one.url || say('this_site')]; }), s.server, function (to) { s.server = to; changed(); });
       server = box.firstChild;
-      bar.append(box);
+      sheet.append(ui.row(say('server'), '', false, box, null, 0, true));
     } else {
-      server = plain(make('input', 'bd-oa-server'));
+      server = plain(make('input'));
       server.value = s.server;
       server.placeholder = say('this_site');
       server.inputMode = 'url';
-      server.setAttribute('aria-label', say('server'));
       server.addEventListener('input', function () { s.server = server.value; changed(); });
-      bar.append(server);
+      sheet.append(ui.row(say('server'), '', false, server, null, 0, true));
     }
     server.wrong = function () {
       try { if (/^https?:$/.test(new URL(s.server.trim() || '/', location.origin).protocol)) return ''; } catch (e) { /* said below */ }
       return say('not_an_address', s.server);
     };
-    bar.append(make('code', '', play.path));
-    send.type = 'submit';
-    send.textContent = say('send');
-    send.title = (/Mac|iP/.test(navigator.platform) ? '\u2318' : 'Ctrl') + ' + Enter';
-    bar.append(send);
-
-    // On a phone one of three parts shows at a time
-    var tabs = make('div', 'bd-oa-turns'), halves = make('div', 'bd-oa-halves'), left = make('div', 'bd-oa-left'), code = make('section', 'bd-oa-view bd-oa-made'), answer = make('section', 'bd-oa-view bd-oa-answer');
-    function turn(to) {
-      halves.dataset.shown = to;
-      Array.from(tabs.children).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.to === to)); });
-    }
-    [['request', 'request'], ['code', 'code'], ['answer', 'response']].forEach(function (one) {
-      if (one[0] === 'code' && !lang) return;
-      var b = make('button', '', say(one[1]));
-      b.dataset.to = one[0];
-      b.addEventListener('click', function () { turn(one[0]); });
-      tabs.append(b);
-    });
-
-    var wrong = make('p', 'bd-oa-wrong');
-    wrong.setAttribute('role', 'alert');
-    wrong.hidden = true;
-
-    function part(name, tools) {
-      var section = make('section', 'bd-oa-part'), top = make('div', 'bd-oa-part-head'), h = make('h3', '', name);
-      top.append(h);
-      (tools || []).forEach(function (t) { top.append(t); });
-      section.append(top);
-      left.append(section);
-      return section;
-    }
 
     // Who asks
     var ways = (play.ways || []).filter(function (way) { return way.keys.length; }).length ? play.ways : [];
     function named(key) { return key.title.split('`').join(''); }
     if (ways.length) {
-      var keys = make('div', 'bd-oa-stack'), tools = [];
+      var keys = make('div'), tools = [];
       if (ways.length > 1) tools.push(choice(say('authorization'), ways.map(function (way, i) { return [String(i), way.keys.map(named).join(' ' + say('and') + ' ') || say('no_key')]; }), '0', function (to) { s.way = Number(to); door(); changed(); }));
       function secret(key, label, kind, which) {
-        var input = plain(make('input')), name = api + key.name + (which || '');
-        input.type = which ? 'text' : 'password';
-        // The browser is asked not to keep it, and this script never does
-        input.autocomplete = which ? 'off' : 'new-password';
+        var input = plain(make('input', which ? '' : 'bd-oa-secret')), name = api + key.name + (which || '');
+        // Dots from the style, so that no browser takes it for the password of this site and offers to keep it
+        if (!which && !CSS.supports('-webkit-text-security', 'disc')) { input.type = 'password'; input.autocomplete = 'new-password'; }
         input.dataset['1pIgnore'] = '';
         input.dataset.lpignore = 'true';
         input.value = secrets[name] || '';
@@ -791,18 +838,18 @@ priv const PLAY_WINDOW: str = r##"
           try { new Headers([['x', input.value.trim()]]); } catch (e) { return say('not_a_header', label); }
           return '';
         };
-        keys.append(ui.row(label, kind, false, input, [], key.place === 'bearer' || key.place === 'basic'));
+        keys.append(ui.row(label, kind, false, input, null, 0, key.place === 'bearer' || key.place === 'basic'));
       }
       function door() {
         keys.textContent = '';
         ways[s.way].keys.forEach(function (key) {
-          if (!key.place) { keys.append(prose(say('no_certificate'), 'bd-oa-hint')); return; }
+          if (!key.place) { keys.append(prose(say('no_certificate'), 'bd-oa-note')); return; }
           if (key.place === 'basic') { secret(key, say('user_name'), '', 'user'); secret(key, say('password'), ''); }
           else secret(key, key.place === 'bearer' ? named(key) : key.field, key.place === 'bearer' ? '' : key.place);
-          if (key.place === 'cookie') keys.append(prose(say('no_cookies', key.field), 'bd-oa-hint'));
+          if (key.place === 'cookie') keys.append(prose(say('no_cookies', key.field), 'bd-oa-note'));
           (key.links || []).forEach(function (link) {
             if (!/^https?:/.test(link.doc)) return;
-            var a = make('a', '', link.doc), p = make('p', 'bd-oa-hint', link.value + ' ');
+            var a = make('a', '', link.doc), p = make('p', 'bd-oa-note', link.value + ' ');
             a.href = link.doc;
             a.target = '_blank';
             a.rel = 'noreferrer';
@@ -810,7 +857,7 @@ priv const PLAY_WINDOW: str = r##"
             keys.append(p);
           });
         });
-        if (!keys.children.length) keys.append(make('p', 'bd-oa-hint', say('no_key')));
+        if (!keys.firstChild) keys.append(make('p', 'bd-oa-note', say('no_key')));
       }
       part(say('authorization'), tools).append(keys);
       door();
@@ -818,178 +865,215 @@ priv const PLAY_WINDOW: str = r##"
 
     // The parameters
     [['path', 'path_parameters'], ['query', 'query_parameters'], ['header', 'headers'], ['cookie', 'cookies']].forEach(function (place) {
-      var rows = make('div', 'bd-oa-stack');
+      var section = null;
       (play.inputs || []).forEach(function (input, i) {
         if (input.place !== place[0]) return;
-        var field = input.field, holder = make('div'), hint = input.hint ? core.parse(input.hint) : undefined;
-        var slot = { name: field.name, needed: field.required, loose: true, hint: hint === undefined || !core.isLeaf(hint) ? '' : core.leaf(hint), get: function () { return s.inputs[i]; }, set: function (v) { s.inputs[i] = v; } };
+        section = section || part(say(place[1]));
+        var field = input.field, hint = input.hint ? core.parse(input.hint) : undefined;
+        var slot = { name: field.name, depth: 0, needed: field.required, loose: true, hint: hint === undefined || hint === ui.type(field) || !core.isLeaf(hint) ? '' : core.leaf(hint), get: function () { return s.inputs[i]; }, set: function (v) { s.inputs[i] = v; } };
         if (place[0] === 'header') slot.check = function (v) {
           try { new Headers([['x', core.isLeaf(v) ? core.leaf(v) : core.line(v)]]); } catch (e) { return say('not_a_header', field.name); }
           return '';
         };
-        var simple = /^(text|number|mixed|boolean|choice)$/.test(field.kind);
-        function draw(focus) {
-          holder.textContent = '';
-          var there = simple || s.inputs[i] !== undefined || field.required;
-          if (there && !simple && s.inputs[i] === undefined) s.inputs[i] = first(field);
-          var act = simple || field.required ? [] : [there
-            ? tool('bd-oa-drop', say('remove', field.name), CROSS, function () { s.inputs[i] = undefined; draw(true); changed(); })
-            : tool('bd-oa-drop', say('add', field.name), PLUS, function () { s.inputs[i] = input.value || input.hint ? core.parse(input.value || input.hint) : first(field); draw(true); changed(); })];
-          var row = ui.row(field.name, ui.type(field), field.required, there ? ui.control(field, slot) : null, act);
-          if (!there) row.classList.add('bd-oa-absent');
-          holder.append(row);
-          if (focus) row.querySelector('input, select, textarea, button').focus();
+        function row() {
+          if (field.required && !isShort(field) && s.inputs[i] === undefined) s.inputs[i] = first(field);
+          var there = isShort(field) || s.inputs[i] !== undefined, line;
+          function again(v) { s.inputs[i] = v; var now = row(); line.replaceWith(now); focus(now); changed(); }
+          line = there
+            ? ui.row(field.name, ui.type(field), field.required, ui.control(field, slot), field.required || isShort(field) ? null : tool('bd-oa-drop', say('remove', field.name), CROSS, function () { again(undefined); }), 0)
+            : ui.row(field.name, ui.type(field), false, adder(say('add_entry'), function () { again(input.value || input.hint ? core.parse(input.value || input.hint) : first(field)); }, say('add', field.name)), null, 0);
+          return line;
         }
-        draw();
-        rows.append(holder);
-        if (place[0] === 'cookie') rows.append(prose(say('no_cookies', field.name), 'bd-oa-hint'));
+        section.append(row());
+        if (place[0] === 'cookie') section.append(prose(say('no_cookies', field.name), 'bd-oa-note'));
       });
-      if (rows.children.length) part(say(place[1])).append(rows);
     });
 
     // What it carries
     if (play.sends) {
       var root = play.body && play.body[0], both = play.sends !== 'text' && play.sends !== 'file' && root && root.kind !== 'any' && (play.sends === 'json' || root.kind === 'object');
-      var inside = make('div', 'bd-oa-stack'), top = [];
+      var inside = make('div'), section = part(say('request_body'), [make('span', 'bd-oa-kind', core.bare(play.media))]), headline = section.firstChild;
       if (!both) mode = 'json';
-      var media = make('span', 'bd-oa-kind', core.bare(play.media)), section = part(say('request_body'), [media]), headline = section.firstChild;
-      function area(value, set, label) {
+      function area(value, set) {
         var input = plain(make('textarea', 'bd-oa-whole'));
         input.value = value;
-        input.rows = Math.max(6, Math.min(18, value.split('\n').length + 1));
-        input.setAttribute('aria-label', label);
+        input.rows = Math.max(6, Math.min(18, value.split('\n').length));
+        input.setAttribute('aria-label', say('body'));
         input.addEventListener('input', function () { set(input.value); changed(); });
         return input;
       }
+      function carry(to) { s.carries = to; contents(); focus(headline.lastChild); changed(); }
       function contents() {
         inside.textContent = '';
-        headline.querySelectorAll('.bd-oa-pick, .bd-oa-switch, .bd-oa-drop').forEach(function (one) { one.remove(); });
-        if (s.carries && samples.length > 1) headline.append(choice(say('example'), samples.map(function (one, i) { return [String(i), one.name || String(i + 1)]; }), s.sample || '0', function (to) {
+        headline.querySelectorAll('.bd-oa-pick, .bd-oa-switch, .bd-oa-drop, .bd-oa-add').forEach(function (one) { one.remove(); });
+        if (!s.carries) { headline.append(adder(say('add_entry'), function () { carry(true); }, say('add', say('body')))); return; }
+        if (samples.length > 1) headline.append(choice(say('example'), samples.map(function (one, i) { return [String(i), one.name || String(i + 1)]; }), s.sample || '0', function (to) {
           s.sample = to;
           fill(samples[Number(to)]);
           contents();
+          headline.querySelector('select').focus();
           changed();
         }));
-        if (s.carries && both && play.sends === 'json') {
-          var change = make('span', 'bd-oa-switch');
-          ['form', 'json'].forEach(function (to) {
-            var b = make('button', '', say('as_' + to));
-            b.setAttribute('aria-pressed', String(mode === to));
-            b.addEventListener('click', function () {
-              if (to === mode) return;
-              if (to === 'form' && s.raw !== undefined) try { s.body = core.parse(s.raw); } catch (e) { fail(inside.querySelector('textarea'), say('not_json', say('body'), e.message)); return; }
-              s.raw = to === 'json' ? core.pretty(s.body) : undefined;
-              mode = to;
-              contents();
-              headline.querySelectorAll('.bd-oa-switch button')[to === 'json' ? 1 : 0].focus();
-              changed();
-            });
-            change.append(b);
-          });
-          headline.append(change);
-        }
-        if (!play.needed) headline.append(s.carries
-          ? tool('bd-oa-drop', say('remove', say('body')), CROSS, function () { s.carries = false; contents(); headline.querySelector('.bd-oa-drop').focus(); changed(); })
-          : tool('bd-oa-drop', say('add', say('body')), PLUS, function () { s.carries = true; contents(); headline.querySelector('.bd-oa-drop').focus(); changed(); }));
-        if (!s.carries) return;
+        if (both && play.sends === 'json') headline.append(turner([say('as_form'), say('as_json')], mode === 'json' ? 1 : 0, function (to) {
+          if (!to && s.raw !== undefined) try { s.body = core.parse(s.raw); } catch (e) { fail(inside.querySelector('textarea'), say('not_json', say('body'), e.message)); return false; }
+          s.raw = to ? core.pretty(s.body) : undefined;
+          mode = to ? 'json' : 'form';
+          contents();
+          headline.querySelectorAll('.bd-oa-switch button')[to].focus();
+          changed();
+        }));
+        if (!play.needed) headline.append(tool('bd-oa-drop', say('remove', say('body')), CROSS, function () { carry(false); }));
         if (play.sends === 'file') {
-          inside.append(ui.row(say('body'), 'file', play.needed, ui.control({ kind: 'file' }, { name: say('body'), asks: play.needed, get: function () { return null; }, set: function (v) { s.file = v; } })));
+          inside.append(ui.row(say('body'), '', play.needed, ui.control({ kind: 'file' }, { name: say('body'), depth: 0, asks: play.needed, get: function () { return null; }, set: function (v) { s.file = v; } }), null, 0, true));
         } else if (play.sends === 'text') {
-          inside.append(area(s.text, function (to) { s.text = to; }, say('body')));
+          inside.append(area(s.text, function (to) { s.text = to; }));
         } else if (mode === 'json') {
           if (s.raw === undefined) s.raw = core.pretty(s.body);
-          var whole = area(s.raw, function (to) { s.raw = to; try { s.body = core.parse(to); } catch (e) { /* said when it is sent */ } }, say('body'));
+          var whole = area(s.raw, function (to) { s.raw = to; try { s.body = core.parse(to); } catch (e) { /* said when it is sent */ } });
           whole.wrong = function () { try { core.parse(s.raw); } catch (e) { return say('not_json', say('body'), e.message); } return ''; };
           inside.append(whole);
         } else {
-          inside.append(ui.control(root, { name: say('body'), get: function () { return s.body; }, set: function (v) { s.body = v; } }));
+          var control = ui.control(root, { name: say('body'), get: function () { return s.body; }, set: function (v) { s.body = v; } });
+          inside.append(control.classList.contains('bd-oa-nest') ? control : ui.row(say('body'), ui.type(root), play.needed, control, null, 0, true));
         }
       }
       section.append(inside);
       contents();
     }
-
-    left.append(prose(say('sends_for_real'), 'bd-oa-hint'));
-    if (play.proxy) left.append(prose(say('through', new URL(play.proxy.replace('{url}', ''), location.origin).host), 'bd-oa-hint'));
-
-    // The code of it
-    var codeText = '', codeBox = make('pre');
-    function write() {
-      if (!lang) return;
-      var r = core.request(s);
-      codeText = core.langs[lang][1](r, play.id);
-      codeBox.textContent = '';
-      codeBox.append(paint(codeText, lang));
-    }
-    if (lang) {
-      var bar2 = make('div', 'bd-oa-view-head'), named2 = play.langs.filter(function (name) { return core.langs[name] && core.langs[name][1](core.request(s), play.id); });
-      panel.speak = function (label) {
-        named2.forEach(function (name) { if (core.langs[name][0] === label) { lang = name; bar2.querySelector('select').value = name; } });
-        write();
-      };
-      bar2.append(make('h3', '', say('request')), choice(say('language'), named2.map(function (name) { return [name, core.langs[name][0]]; }), lang, function (to) { lang = to; write(); }), copier(say('copy'), function () { return codeText; }));
-      codeBox.tabIndex = 0;
-      codeBox.setAttribute('aria-label', say('request'));
-      code.append(bar2, codeBox);
-    }
-    var due = 0;
-    function changed() { if (!due) due = requestAnimationFrame(function () { due = 0; write(); }); }
-    ui.changed = changed;
-
-    // The answer
-    var answerHead = make('div', 'bd-oa-view-head'), result = make('div', 'bd-oa-result');
-    answerHead.append(make('h3', '', say('response')));
-    result.setAttribute('aria-live', 'polite');
-    answer.append(answerHead, result);
-    function clear() { result.textContent = ''; while (answerHead.children.length > 1) answerHead.lastChild.remove(); }
-    (function waiting() {
-      if (!(play.answers || []).length) { result.append(make('p', 'bd-oa-hint', say('before'))); return; }
-      var codes = make('dl', 'bd-oa-codes');
-      play.answers.forEach(function (one) {
-        var row = make('div');
-        row.append(make('dt', tone(one.value), one.value), make('dd', '', one.doc));
-        codes.append(row);
+    function turner(names, at, turn) {
+      var out = make('span', 'bd-oa-switch');
+      names.forEach(function (name, i) {
+        var b = make('button', '', name);
+        b.setAttribute('aria-pressed', String(i === at));
+        b.addEventListener('click', function () {
+          if (b.getAttribute('aria-pressed') === 'true' || turn(i) === false) return;
+          Array.from(out.children).forEach(function (one) { one.setAttribute('aria-pressed', String(one === b)); });
+        });
+        out.append(b);
       });
-      result.append(codes);
-    })();
+      return out;
+    }
+
+    var note = prose(say('sends_for_real') + (play.proxy ? ' ' + say('through', new URL(play.proxy.replace('{url}', ''), location.origin).host) : ''), 'bd-oa-note bd-oa-real');
+    sheet.append(note);
+
+    // The page's own code says what is filled in: the language that shows at once, and the others a moment later
+    var codes = [], due = 0, later = 0;
+    function write(rest) {
+      var r = core.request(s);
+      codes.forEach(function (c) {
+        if (c.tab.hasAttribute('data-on') === !!rest) return;
+        var text = core.langs[c.lang][1](r, play.id);
+        if (!text || text === c.text) return;
+        c.text = text;
+        c.code.textContent = '';
+        c.code.append(lines(text, c.lang, c.same));
+      });
+    }
+    function changed() {
+      if (!due) due = requestAnimationFrame(function () { due = 0; where(); write(); });
+      clearTimeout(later);
+      later = setTimeout(write, 150, true);
+    }
+    ui.changed = changed;
+    function take(tabs) {
+      codes = [];
+      if (tabs) Array.from(tabs.children).forEach(function (tab) {
+        var lang = Object.keys(core.langs).filter(function (name) { return core.langs[name][0] === tab.dataset.label; })[0], code = tab.querySelector('pre code'), same = new Map();
+        if (!code || (play.langs || []).indexOf(lang) < 0) return;
+        code.querySelectorAll('.bd-line').forEach(function (line) { same.set(line.textContent, line); });
+        codes.push({ lang: lang, tab: tab, code: code, was: Array.from(code.childNodes), same: same, text: Array.from(code.querySelectorAll('.bd-line')).map(function (line) { return line.textContent; }).join('\n') });
+      });
+    }
+    // Where the code that shows is the author's own, one that follows the form shows in its place for now
+    function tell(c) {
+      var was = c && Array.from(c.tab.parentElement.children).filter(function (tab) { return tab.hasAttribute('data-on'); })[0];
+      here.shown = was ? { to: c.tab, from: was } : null;
+      if (was) turnTo(c.tab);
+    }
+    function turnTo(tab) { doc.dispatchEvent(new CustomEvent(window.bloodyKit.tab, { detail: { group: tab.parentElement.dataset.group, label: tab.dataset.label } })); }
+    function give() {
+      codes.forEach(function (c) { c.code.textContent = ''; c.was.forEach(function (one) { c.code.append(one); }); });
+      codes = [];
+    }
+
+    // The answer, in a box as the page's examples have it
+    var answer = make('section', 'bd-oa-example bd-oa-answer'), top = make('div', 'bd-oa-answer-top'), result = make('div', 'bd-oa-result'), foot = make('div', 'bd-oa-answer-foot'), shell = make('div', 'bd-oa-shell'), urls = [];
+    answer.setAttribute('aria-label', say('response'));
+    top.setAttribute('role', 'status');
+    shell.append(top, result, foot);
+    answer.append(shell);
+    // Beside the form where the page has a column for it, and under the form where it has none
+    function place() {
+      if (!here || !result.firstChild && !('busy' in answer.dataset)) return;
+      var side = here.oa && here.oa.querySelector(':scope > .bd-oa-side'), wide = !!side && getComputedStyle(side).position === 'sticky', after = wide ? here.asked : el;
+      if (here.oa) here.oa.toggleAttribute('data-answered', wide);
+      if (after ? after.nextSibling !== answer : side.firstChild !== answer) { if (after) after.after(answer); else side.prepend(answer); }
+    }
+    function empty() {
+      urls.splice(0).forEach(function (url) { URL.revokeObjectURL(url); });
+      top.textContent = result.textContent = foot.textContent = '';
+    }
+    function clear() {
+      empty();
+      answer.remove();
+      if (here && here.oa) here.oa.removeAttribute('data-answered');
+    }
+    function see() {
+      place();
+      var r = answer.getBoundingClientRect(), side = answer.parentElement.closest('.bd-oa-side'), around = side ? side.getBoundingClientRect() : { top: bar.getBoundingClientRect().bottom, bottom: Infinity };
+      // Enough of it is in sight
+      if (r.top > around.top - 2 && r.top + Math.min(r.height, 200) < Math.min(innerHeight, around.bottom)) return;
+      answer.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
     function tone(code) { return { 2: 'bd-oa-code bd-oa-reads', 3: 'bd-oa-code bd-oa-adds', 4: 'bd-oa-code bd-oa-changes', 5: 'bd-oa-code bd-oa-removes' }[String(code).charAt(0)] || 'bd-oa-code'; }
     function size(n) { return n < 1000 ? n + ' B' : n < 1e6 ? (n / 1000).toFixed(1) + ' kB' : (n / 1e6).toFixed(1) + ' MB'; }
+    // What the file says that the code means, or what the server calls it
+    function meaning(response) {
+      var code = String(response.status), found = (play.answers || []).filter(function (one) { return one.value.toUpperCase() === code || one.value.toUpperCase() === code.charAt(0) + 'XX'; })[0];
+      return found ? found.doc : response.statusText;
+    }
+    function ending(facts) {
+      facts.forEach(function (fact) { foot.append(make('span', '', fact)); });
+      var away = make('button', 'bd-oa-clear', say('clear'));
+      away.addEventListener('click', function () { clear(); send.focus({ preventScroll: true }); });
+      foot.append(away);
+    }
+
+    function sheetOf(text, lang, label) {
+      var pre = make('pre'), code = make('code');
+      code.append(lines(text, lang));
+      pre.append(code);
+      pre.tabIndex = 0;
+      pre.setAttribute('aria-label', label);
+      return pre;
+    }
 
     function show(response, blob, took) {
-      var type = (response.headers.get('content-type') || '').toLowerCase(), facts = make('p', 'bd-oa-facts-line');
-      facts.append(make('strong', tone(response.status), response.status + (response.statusText ? ' ' + response.statusText : '')), make('span', '', Math.round(took) + ' ms'), make('span', '', size(blob.size)));
-      answerHead.append(facts);
-      var body = make('div'), headers = make('pre'), switcher = make('span', 'bd-oa-switch'), copied = '';
-      headers.textContent = Array.from(response.headers).map(function (h) { return h[0] + ': ' + h[1]; }).join('\n');
+      var type = (response.headers.get('content-type') || '').toLowerCase(), says = make('span', 'bd-oa-meaning', meaning(response));
+      var body = make('div'), copied = '';
+      var headers = sheetOf(Array.from(response.headers).map(function (h) { return h[0] + ': ' + h[1]; }).join('\n'), '', say('headers'));
+      empty();
+      says.title = says.textContent;
+      top.append(make('strong', tone(response.status), String(response.status)), says);
       headers.hidden = true;
-      headers.tabIndex = 0;
-      [[say('body'), body], [say('headers'), headers]].forEach(function (one, i, both) {
-        var b = make('button', '', one[0]);
-        b.setAttribute('aria-pressed', String(!i));
-        b.addEventListener('click', function () {
-          both.forEach(function (other, at) { other[1].hidden = at !== i; switcher.children[at].setAttribute('aria-pressed', String(at === i)); });
-        });
-        switcher.append(b);
-      });
-      if (headers.textContent) answerHead.append(switcher);
+      if (headers.textContent) top.append(turner([say('body'), say('headers')], 0, function (to) { body.hidden = !!to; headers.hidden = !to; }));
+      top.append(copier(say('copy'), function () { return headers.hidden ? copied : headers.textContent; }));
       result.append(body, headers);
-      if (!blob.size) { body.append(make('p', 'bd-oa-hint', say('no_body'))); return; }
+      ending([Math.round(took) + ' ms', size(blob.size)]);
+      if (!blob.size) { body.append(make('p', 'bd-oa-note', say('no_body'))); return; }
       if (/json|text|xml|javascript|yaml|csv|urlencoded/.test(type) || !type) {
         return blob.text().then(function (text) {
           var isJson = /json/.test(type) || !type && /^\s*[{[]/.test(text);
           if (isJson && text.length < 2e6) try { text = core.pretty(core.parse(text)); } catch (e) { isJson = false; }
           copied = text;
-          var pre = make('pre');
-          pre.append(paint(text.slice(0, 100000), isJson ? 'json' : ''));
-          pre.tabIndex = 0;
-          pre.setAttribute('aria-label', say('answer_body'));
-          body.append(pre);
-          if (text.length > 100000) body.append(make('p', 'bd-oa-hint', say('cut_short')));
-          answerHead.append(copier(say('copy'), function () { return headers.hidden ? copied : headers.textContent; }));
+          body.append(sheetOf(text.slice(0, 100000), isJson ? 'json' : '', say('answer_body')));
+          if (text.length > 100000) body.append(make('p', 'bd-oa-note', say('cut_short')));
         });
       }
-      var link = make('a', '', say('save_file')), note = make('p', 'bd-oa-hint', say('is_file', type) + ' ');
+      var link = make('a', '', say('save_file')), note = make('p', 'bd-oa-note', say('is_file', type) + ' ');
       link.href = URL.createObjectURL(blob);
+      urls.push(link.href);
       link.download = 'answer';
       note.append(link);
       if (/^image\/(png|jpeg|gif|webp|avif)/.test(type)) {
@@ -1003,29 +1087,43 @@ priv const PLAY_WINDOW: str = r##"
 
     // Why there is no answer. The browser does not tell a page, so this says what it can be
     function reasons(url, late) {
-      var here = location.origin, local = /^(localhost|127\.|\[::1\])/.test(url.hostname);
+      var origin = location.origin, local = /^(localhost|127\.|\[::1\])/.test(url.hostname);
       if (late) return [say('too_late')];
       if (location.protocol === 'https:' && url.protocol === 'http:' && !local) return [say('not_secure')];
-      if (url.origin === here) return [say('site_down')];
-      return [say('no_answer'), say('cors', url.host, here), say('other_reasons')];
+      if (url.origin === origin) return [say('site_down')];
+      return [say('no_answer'), say('cors', url.host, origin), say('other_reasons')];
     }
 
+    // What is wrong is said where it is
+    var wrong = make('p', 'bd-oa-wrong');
+    wrong.id = 'bd-play-' + (++serial);
+    wrong.setAttribute('role', 'alert');
+    function calm() {
+      wrong.remove();
+      el.querySelectorAll('[aria-invalid]').forEach(function (f) { f.removeAttribute('aria-invalid'); f.removeAttribute('aria-describedby'); });
+    }
     function fail(field, message) {
+      var cells = field && field.closest('.bd-oa-cells');
+      calm();
       wrong.textContent = message;
-      wrong.hidden = false;
+      (cells || field || bar).after(wrong);
       if (!field) return;
-      turn('request');
       field.setAttribute('aria-invalid', 'true');
-      field.focus();
+      field.setAttribute('aria-describedby', wrong.id);
+      field.focus({ preventScroll: true });
+      wrong.scrollIntoView({ block: 'nearest' });
+      (cells || field).scrollIntoView({ block: 'nearest' });
     }
-    form.addEventListener('input', function (e) { wrong.hidden = true; e.target.removeAttribute('aria-invalid'); });
+    el.addEventListener('input', calm);
 
-    var stop = null;
+    var stop = null, since = 0;
+    // The second press of a double one is not for what has come under it
+    function ready() { return performance.now() - since > 350; }
     function go() {
       if (stop) { stop.abort(); return; }
-      wrong.hidden = true;
-      form.querySelectorAll('[aria-invalid]').forEach(function (f) { f.removeAttribute('aria-invalid'); });
-      var fields = form.querySelectorAll('input, select, textarea, button');
+      if (!ready()) return;
+      calm();
+      var fields = el.querySelectorAll('input, select, textarea, button');
       for (var i = 0; i < fields.length; i++) {
         var message = fields[i].wrong ? fields[i].wrong() : '';
         if (message) { fail(fields[i], message); return; }
@@ -1045,66 +1143,97 @@ priv const PLAY_WINDOW: str = r##"
       if (body !== undefined && /^(GET|HEAD)$/.test(r.method)) { body = undefined; headers.delete('Content-Type'); }
       var late = false, began = performance.now(), took = 0, mine = stop = new AbortController();
       var timer = setTimeout(function () { late = true; mine.abort(); }, 30000);
-      clear();
-      turn('answer');
+      // An answer that is there stays until the next one is, so nothing jumps
+      if (!result.firstChild) top.append(make('span', 'bd-oa-meaning', say('response')));
       answer.dataset.busy = '';
-      send.textContent = say('stop');
+      name.textContent = say('stop');
+      see();
       fetch(url.href, { method: r.method, headers: headers, body: body, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: mine.signal }).then(function (response) {
         took = performance.now() - began;
-        return response.blob().then(function (blob) { return show(response, blob, took); });
+        return response.blob().then(function (blob) { return here && show(response, blob, took); });
       }).catch(function () {
-        clear();
-        (mine.signal.aborted && !late ? [say('stopped')] : reasons(url, late)).forEach(function (text) { result.append(prose(text, 'bd-oa-hint')); });
+        if (!here) return;
+        empty();
+        top.append(make('span', 'bd-oa-meaning', say('response')));
+        (mine.signal.aborted && !late ? [say('stopped')] : reasons(url, late)).forEach(function (text) { result.append(prose(text, 'bd-oa-note')); });
+        ending([]);
       }).then(function () {
         clearTimeout(timer);
         stop = null;
         delete answer.dataset.busy;
-        send.textContent = say('send');
+        name.textContent = say('send');
+        if (here) see();
       });
     }
-    form.addEventListener('submit', function (e) { e.preventDefault(); go(); });
-    // Enter in a field does not send: a request can change things, so it takes the button or Ctrl+Enter
-    form.addEventListener('keydown', function (e) {
+    el.addEventListener('submit', function (e) { e.preventDefault(); go(); });
+    // Enter in a field sends what only reads. A request that can change things takes the button, or Ctrl+Enter
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); panel.close(true); return; }
       if (e.key !== 'Enter' || e.isComposing) return;
-      if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (!stop) go(); }
-      else if (e.target.localName === 'input' && e.target.type !== 'file') e.preventDefault();
+      if (e.repeat) { e.preventDefault(); return; }
+      var all = e.ctrlKey || e.metaKey;
+      if (!all && (e.target.localName !== 'input' || e.target.type === 'file')) return;
+      e.preventDefault();
+      if (!stop && (all || /^(GET|HEAD)$/.test(play.method))) go();
     });
 
-    halves.append(left);
-    if (lang) halves.append(code);
-    halves.append(answer);
-    form.append(bar, tabs, wrong, halves);
-    el.append(head, form);
-    turn('request');
-    write();
-    // A press beside the window closes it, unless it began inside
-    var outside = false;
-    el.addEventListener('pointerdown', function (e) { outside = e.target === el; });
-    el.addEventListener('click', function (e) { if (outside && e.target === el) el.close(); });
-    el.addEventListener('close', function () { if (stop) stop.abort(); shown = null; if (panel.from) panel.from.focus(); });
+    // ---- Opening and closing
 
-    panel.open = function (from) {
-      panel.from = from;
+    var watch = new ResizeObserver(place), moving = 0;
+    panel.open = function (button) {
+      var strip = button.closest('.bd-oa-request'), oa = strip.closest('.bd-oa'), tabs = oa && oa.querySelector('.bd-oa-side .bd-code-tabs[data-group="api-code"]');
+      here = { strip: strip, button: button, oa: oa, asked: tabs && tabs.closest('.bd-oa-example') };
+      since = performance.now();
+      shown.push(panel);
       el.querySelectorAll('input').forEach(function (input) { if (input.fresh) input.fresh(); });
-      doc.body.append(el);
-      // The language that the page's own examples are in
-      var label = Array.from(doc.querySelectorAll('.bd-code-tabs[data-group="api-code"] [role="tab"][aria-selected="true"]')).map(function (b) { return b.textContent.trim(); })[0];
-      if (panel.speak && label) panel.speak(label);
-      el.showModal();
-      shown = el;
+      take(tabs);
+      tell(codes.some(function (c) { return c.tab.hasAttribute('data-on'); }) ? null : codes[0]);
+      where();
+      write();
+      later = setTimeout(write, 300, true);
+      clearTimeout(moving);
+      strip.replaceWith(el);
+      if (oa) { oa.dataset.trying = ''; watch.observe(oa); }
+      el.getBoundingClientRect();
+      el.dataset.open = '';
+      // A phone would bring up its keyboard, over the form that has just come
+      var at = matchMedia('(hover: hover) and (pointer: fine)').matches && sheet.querySelector('.bd-oa-part :is(input, select, textarea)') || send;
+      at.focus({ preventScroll: true });
+    };
+    // `back` is whether the focus goes back to the button. Without it, the page is gone already
+    panel.close = function (back) {
+      if (!here) return;
+      var was = here, above = back && el.getBoundingClientRect().top < 0;
+      if (stop) stop.abort();
+      clear();
+      if (here.shown && here.shown.to.hasAttribute('data-on')) turnTo(here.shown.from);
+      here = null;
+      shown.splice(shown.indexOf(panel), 1);
+      cancelAnimationFrame(due);
+      due = 0;
+      clearTimeout(later);
+      watch.disconnect();
+      give();
+      if (was.oa) delete was.oa.dataset.trying;
+      delete el.dataset.open;
+      function end() {
+        el.replaceWith(was.strip);
+        if (!back) return;
+        was.button.focus({ preventScroll: true });
+        if (above) was.strip.scrollIntoView({ block: 'nearest' });
+      }
+      if (!back || above || matchMedia('(prefers-reduced-motion: reduce)').matches) end();
+      else moving = setTimeout(end, 200);
     };
   }
 
   core.open = function (button) {
-    var data = button.closest('.bd-oa-request').nextElementSibling, at = location.pathname + data.textContent;
-    if (!kept[at]) kept[at] = new Panel(JSON.parse(data.textContent), data.dataset.words ? JSON.parse(data.dataset.words) : {});
+    var strip = button.closest('.bd-oa-request'), data = strip.nextElementSibling, at = location.pathname + (data ? data.textContent : '');
+    if (!data || !strip.isConnected) return;
+    if (!kept[at]) kept[at] = new Panel(JSON.parse(data.textContent), data.dataset.words ? JSON.parse(data.dataset.words) : {}, strip);
     kept[at].open(button);
   };
-  doc.addEventListener('click', function (e) {
-    var button = e.target.closest && e.target.closest('.bd-oa-play');
-    if (button) core.open(button);
-  });
-  // The page has become another one
-  doc.addEventListener('bd-page', function () { if (shown) { shown.close(); } doc.querySelectorAll('.bd-oa-panel').forEach(function (el) { el.remove(); }); });
+  // The page has become another one. The one before can come back, and then it is as it was
+  doc.addEventListener('bd-page', function () { shown.slice().forEach(function (panel) { panel.close(); }); });
 })(window.bloodyPlay);/* bd-page ends */
 "##

@@ -209,7 +209,7 @@ pub struct Labels {
 /// The words of the playground, the window that sends a request: `Labels { panel: PanelLabels { send: "Senden" } }`.
 @derive(std.Json)
 pub struct PanelLabels {
-    /// On the button that opens the window.
+    /// On the button that opens the playground.
     pub try_it: str = "Try it"
     /// In the empty field for a server's address.
     pub this_site: str = "This site"
@@ -221,13 +221,9 @@ pub struct PanelLabels {
     pub not_sent: str = "Not sent"
     /// The empty choice of a field that has to be filled in.
     pub choose: str = "Choose one"
-    /// The part of the window with the code of the request, on a phone.
-    pub code: str = "Code"
-    /// Names the choice of a language, for screen readers.
-    pub language: str = "Language"
-    /// Names the button that copies code or an answer, for screen readers.
+    /// Names the button that copies an answer, for screen readers.
     pub copy: str = "Copy"
-    /// Names the button that closes the window, for screen readers.
+    /// Names the button that closes the playground, for screen readers.
     pub close: str = "Close"
     /// Shows the body as fields.
     pub as_form: str = "Form"
@@ -239,7 +235,7 @@ pub struct PanelLabels {
     pub remove: str = "Remove {1}"
     /// On the button under a list.
     pub add_item: str = "Add an item"
-    /// On the button under an object with names of any kind.
+    /// On the button beside a field that is not in the request, and beside the name of a new one.
     pub add_entry: str = "Add"
     /// In the field for such a name.
     pub entry_name: str = "Name"
@@ -255,8 +251,8 @@ pub struct PanelLabels {
     pub sends_for_real: str = "Your browser sends this for real. What you type is kept nowhere but in this tab."
     /// Under the fields when there is a `proxy`, with its host.
     pub through: str = "It goes through {1}."
-    /// In place of an answer before there is one, when the file does not say what it can be.
-    pub before: str = "The answer appears here."
+    /// On the button under an answer that takes it away.
+    pub clear: str = "Clear"
     /// When a field that is needed is empty, with its name.
     pub fill_in: str = "Fill in {1} first."
     /// When a file that is needed is missing, with its field.
@@ -332,18 +328,18 @@ priv fn script_labels(all: Labels) -> str {
     let out = std.bytes.Bytes.with_capacity(2048)
     let words = [
         ("this_site", l.this_site.clone()), ("user_name", l.user_name.clone()), ("password", l.password.clone()), ("not_sent", l.not_sent.clone()),
-        ("choose", l.choose.clone()), ("code", l.code.clone()), ("language", l.language.clone()), ("copy", l.copy.clone()),
+        ("choose", l.choose.clone()), ("copy", l.copy.clone()),
         ("close", l.close.clone()), ("as_form", l.as_form.clone()), ("as_json", l.as_json.clone()), ("add", l.add.clone()),
         ("remove", l.remove.clone()), ("add_item", l.add_item.clone()), ("add_entry", l.add_entry.clone()), ("entry_name", l.entry_name.clone()),
         ("no_cookies", l.no_cookies.clone()), ("no_certificate", l.no_certificate.clone()), ("send", l.send.clone()), ("stop", l.stop.clone()),
-        ("sends_for_real", l.sends_for_real.clone()), ("through", l.through.clone()), ("before", l.before.clone()), ("fill_in", l.fill_in.clone()),
+        ("sends_for_real", l.sends_for_real.clone()), ("through", l.through.clone()), ("clear", l.clear.clone()), ("fill_in", l.fill_in.clone()),
         ("choose_file", l.choose_file.clone()), ("not_a_number", l.not_a_number.clone()), ("not_json", l.not_json.clone()), ("not_a_header", l.not_a_header.clone()),
         ("not_an_address", l.not_an_address.clone()), ("no_body", l.no_body.clone()), ("answer_body", l.answer_body.clone()), ("cut_short", l.cut_short.clone()),
         ("is_file", l.is_file.clone()), ("save_file", l.save_file.clone()), ("stopped", l.stopped.clone()), ("too_late", l.too_late.clone()),
         ("not_secure", l.not_secure.clone()), ("site_down", l.site_down.clone()), ("no_answer", l.no_answer.clone()), ("cors", l.cors.clone()),
         ("other_reasons", l.other_reasons.clone()), ("request", all.example_request.clone()), ("response", all.example_response.clone()), ("body", all.body.clone()),
         ("headers", all.headers.clone()), ("cookies", all.cookies.clone()), ("path_parameters", all.path_parameters.clone()), ("query_parameters", all.query_parameters.clone()),
-        ("request_body", all.request_body.clone()), ("authorization", all.authorization.clone()), ("required", all.required.clone()), ("server", all.server.clone()),
+        ("request_body", all.request_body.clone()), ("authorization", all.authorization.clone()), ("required", all.required.clone()), ("server", all.server.clone()), ("one_of", all.one_of.clone()),
         ("example", all.example.clone()), ("no_key", all.no_key.clone()), ("and", all.and.clone()),
     ]
     for i in 0..words.len {
