@@ -2,16 +2,17 @@
 title: OpenAPI
 description: Make pages about an HTTP API from the file that describes it.
 icon: globe
-keywords: [swagger, rest api]
+keywords: [swagger, rest api, playground, try it, cors, proxy]
 ---
 
 `bloody.openapi` reads an OpenAPI file and gives each operation a page. The page has its parameters, its body and its answers as
-rows that open, and beside them the request as code and an example of each answer.
+rows that open, and beside them the request as code and an example of each answer. A [playground](#let-readers-send-requests) sends the request
+for real.
 
 Two examples are part of this site:
 
-- [Shelter API](shelter/index.md) has a page for each operation.
-- [Files of this site](this-site/index.md) has one page for all of its operations, and a panel that sends the request.
+- [Shelter API](shelter/index.md) has a page for each operation. The shelter is made up, but it answers.
+- [Files of this site](this-site/index.md) has one page for all of its operations.
 
 ## With a `bloody.json`
 
@@ -138,20 +139,70 @@ guides](../writing/search.md#pages-that-are-looked-up):
 let options = bloody.openapi.Options { tags: ["reference"] }
 ```
 
-## Let readers try it [#let-readers-send-requests]
+## The playground [#let-readers-send-requests]
 
-`playground: true` adds a "Try it" button to each operation. It opens a form that has the examples of the file in it, and it sends
-nothing until the reader presses Send. [Try one](this-site/index.md).
+Each operation has a "Try it" button. It opens a form for the whole request, with the examples of the file filled in, beside the code of that
+request and a place for the answer. Nothing is sent until the reader presses Send. [Try one](shelter/pets/add-pet.md).
 
-The request goes from the reader's browser straight to your API. There is no server of ours or yours between them, which has three
-consequences:
+- The fields follow the file: a list for the values of an `enum`, items that can be added and removed, a field for a file, and the forms of a
+  `oneOf` to choose from. A body can be written as JSON too.
+- The code changes with the form, in the languages of `samples`.
+- The answer comes with its status, time, size and headers. JSON is laid out, a picture is shown, and other files can be saved.
 
-- **The API has to allow it.** It must answer with the header `Access-Control-Allow-Origin` and the address of your site, and for most
-  requests allow the method and the headers too. Otherwise the browser keeps the answer to itself, and the panel says so.
-- **Cookies cannot be sent.** A page cannot set them for another site, so an API that lets callers in by a cookie cannot be tried here.
-- **Nothing is stored.** Tokens and passwords stay in the page, and are gone when the reader leaves it.
+The request is a real one. If your API has a test server, name that one in `server`, or list it in the file, and readers can choose.
 
-The request is a real one. If your API has a test server, name that one in `server`.
+Tokens and passwords are written to no storage and not into the code that is shown. They are gone when the reader loads the page again or
+leaves the site. A browser lets no page set cookies for another site, so an API that lets callers in by a cookie cannot be tried here.
+
+To have no playground, turn it off:
+
+```json title="bloody.json"
+{ "openapi": { "file": "openapi/tidy.yaml", "playground": false } }
+```
+
+### Let the API answer your site [#cors]
+
+The request goes from the reader's browser straight to your API. Browsers show a page the answers of another site only when that one allows it.
+So your API has to answer with these headers, and to the `OPTIONS` request that comes before most requests too:
+
+```http
+Access-Control-Allow-Origin: https://docs.example.com
+Access-Control-Allow-Methods: GET, POST, PATCH, DELETE
+Access-Control-Allow-Headers: Authorization, Content-Type
+```
+
+Without them the playground says what is missing. To show readers more headers of an answer than the usual ones, name them in
+`Access-Control-Expose-Headers`.
+
+### Go through a proxy [#proxy]
+
+When you can't change the API, a small program of yours can pass the requests on. Name its address, with `{url}` in the place for the
+request's own:
+
+```json title="bloody.json"
+{ "openapi": { "file": "openapi/tidy.yaml", "proxy": "/api/proxy?url={url}" } }
+```
+
+There is none in Bloody, and we run none, because a proxy sees all that readers send, their keys too. This one is a function for Vercel:
+
+```js title="api/proxy.mjs"
+const API = 'https://api.example.com/';
+
+export default {
+  async fetch(request) {
+    const to = new URL(request.url).searchParams.get('url') ?? '';
+    if (!to.startsWith(API)) return new Response('This is not our API', { status: 403 });
+    const sent = new Headers(request.headers);
+    for (const name of ['connection', 'content-length', 'cookie', 'host', 'origin', 'referer']) sent.delete(name);
+    const answer = await fetch(to, { method: request.method, headers: sent, body: request.body, duplex: 'half', redirect: 'manual' });
+    const shown = new Headers(answer.headers);
+    for (const name of ['content-encoding', 'content-length', 'set-cookie', 'transfer-encoding']) shown.delete(name);
+    return new Response(answer.body, { status: answer.status, headers: shown });
+  },
+};
+```
+
+Keep the line with `startsWith`, and the `/` at the end of the address in it. Without them, anybody could use your server to reach any other.
 
 ## When something is wrong with the file
 
@@ -170,7 +221,7 @@ A `$ref` to another file is not followed. Make one file of them first, with a bu
 
 ## In another language
 
-The file's texts are shown as they are. The words around them are in `Labels`, and those of the panel in its `panel`:
+The file's texts are shown as they are. The words around them are in `Labels`, and those of the playground in its `panel`:
 
 ```blood deps=bloody
 let options = bloody.openapi.Options {
@@ -187,6 +238,6 @@ On a site [in several languages](../writing/languages.md#translate-the-site), ca
 
 ## What there is not
 
-- No proxy for the panel. An API that does not allow your site cannot be tried from it.
+- No proxy of ours. [Use your own](#proxy) for an API that can't allow your site.
 - No GraphQL, AsyncAPI or gRPC.
 - No reload when the file changes.
