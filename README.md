@@ -89,7 +89,7 @@ It is one file. To remove it, delete that file.
 - The core without any of that, for [a UI of your own](https://bloodydocs.com/docs/headless/own-ui)
 - Search that is built with the site and runs in the browser
 - Several languages, and several versions, in one site
-- API pages made from the comments and signatures in Blood code, or from an OpenAPI file
+- API pages made from the comments and signatures in Blood code, or from an OpenAPI file, with a playground that sends real requests
 - `llms.txt`, and every page as Markdown
 - `check`, which finds broken links, missing pictures and misspelt settings before you publish
 

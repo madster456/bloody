@@ -14,9 +14,22 @@ its release until you move it to another one.
 - For programs that show pages by people they do not know: `Site.guarded` in Blood renders a site without what could act in it, such as
   scripts, forms, and styles outside of the text. `bloody.html.clean` does so for a piece of HTML, `bloody.html.clean_svg` for a
   drawing, and `bloody.settings.make_guarded` for a `bloody.json` with its pages.
+- A [playground](https://bloodydocs.com/docs/openapi#let-readers-send-requests) for APIs, in place of the "Try it" panel: a form for the whole request with lists, files, forms to choose from and
+  JSON, the code of that request in five languages as it changes, and the answer with its headers. It loads when a reader opens it.
+- `proxy` in `openapi`, `Options.proxy` in Blood: an address of your own that requests of the playground go through, for an API that does not
+  let a site call it.
+- The fields of a body in the pages of an API can be copied as TypeScript, and filtered by name when there are many.
 - `migrate.Options.online` lets links and pictures lead to where a project is online, in place of copies, and `migrate.Options.readme` makes
   the README the first page where the docs have none.
 - `Server.begin` answers where readers of the docs begin: at the first page in the sidebar when the first page of all is a front page.
+
+### Changed
+
+- The playground of an API is on, where the "Try it" panel was off. `"playground": false` in `openapi` turns it off, which is right for an API
+  that readers should not call from your docs. It sends nothing until somebody presses Send.
+- The pages of an API have a new look: the request in a bar with its address to copy, limits and examples of a field as small tags, methods
+  in their colors in the lists and the sidebar, and every example in one kind of box.
+- In `PanelLabels`, `list_hint` and `object_hint` are gone. There are new words, such as `code`, `add` and `remove`.
 
 ### Fixed
 

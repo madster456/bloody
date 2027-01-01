@@ -1,6 +1,8 @@
 # The functions of bloodydocs.com
 
-There are two: the one behind the tools, and [the docs of any repository](#the-docs-of-any-repository) under `/github.com`.
+There are three: the one behind the tools, [the docs of any repository](#the-docs-of-any-repository) under `/github.com`, and
+`api/shelter.mjs`, which answers for the made-up API at `/docs/openapi/shelter` so that readers can try the playground. That one
+reads no more than 16 kB, keeps nothing, and asks nobody else.
 
 ## Behind the tools
 
