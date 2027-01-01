@@ -166,3 +166,8 @@ test "the script finds the marks of a page script with a selector" {
     push_more(mut out, [PageScript { name: "a", marks: ["x-a", "<img"], script: "" }], ["/assets/bloody-a.js?v=1"], "/assets/bloody-whole.css?v=2")
     assert (out.to_str() ?? "") == "window.bloodyMore={\"style\":\"/assets/bloody-whole.css?v=2\",\"parts\":[[\"/assets/bloody-a.js?v=1\",\".x-a,img\"]]};\n"
 }
+
+test "a script that is fetched later says whether its page is an earlier one" {
+    let line = old_mark("find", "00ff")
+    assert line == "(window.bloodyOld=window.bloodyOld||{})[\"find\"]=!/v=00ff$/.test((document.currentScript||{src:\"v=00ff\"}).src);\n"
+}

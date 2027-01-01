@@ -15,7 +15,9 @@ pub struct PageScript {
     /// Class names, or an element such as `<img`.
     pub marks: Vec<str>
     pub script: str
-    /// Whether the theme's script fetches it when a reader needs it: no page links it then.
+    /// Whether the theme's script fetches it when a reader needs it: no page links it then. After it has run,
+    /// `window.bloodyOld.NAME` says whether the site was published anew since the page was loaded. The script
+    /// is then newer than the page and its styles, so load the page again before you use it.
     pub asked: bool = false
 }
 
@@ -99,8 +101,9 @@ priv fn shared_for(site: Site, drawn: Vec<Drawn>, more: Vec<str>) -> Shared {
     let part_urls: Vec<str> = []
     for part in theme.page_scripts {
         let file = "bloody-${part.name}.js"
-        part_urls.push("${site.root}/assets/$file?v=${content_hash(part.script)}")
-        files.push(File { path: file, text: part.script.clone() })
+        let version = content_hash(part.script)
+        part_urls.push("${site.root}/assets/$file?v=$version")
+        files.push(File { path: file, text: if part.asked { "${old_mark(part.name, version)}${part.script}" } else { part.script.clone() } })
     }
     // What a script adds to a page has class names too. One that no page needs adds nothing.
     for part in theme.page_scripts {
@@ -127,6 +130,17 @@ priv fn shared_for(site: Site, drawn: Vec<Drawn>, more: Vec<str>) -> Shared {
         sheet, words, parts: theme.page_scripts.clone(), part_urls, style_version, script_version, style_url, whole_url,
         folder: "${site.root}/assets", unseen: theme.unseen.clone(), files,
     }
+}
+
+/// A line for a script that is fetched long after its page. The site may have been published anew in the
+/// meantime, and then the script is for other pages than this one, which still has the earlier styles.
+/// `bloodyOld.NAME` is true if the page asked for another version than the one it got.
+priv fn old_mark(name: str, version: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(160)
+    out.push_str("(window.bloodyOld=window.bloodyOld||{})[")
+    bloody.html.push_json(mut out, name)
+    out.push_str("]=!/v=$version$/.test((document.currentScript||{src:\"v=$version\"}).src);\n")
+    out.to_str() ?? ""
 }
 
 /// Whether a mark is an element, such as `<img`, and not a class name.

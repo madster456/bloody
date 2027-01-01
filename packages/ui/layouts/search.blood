@@ -184,7 +184,8 @@ priv const OPEN_SCRIPT: str = r#"(function (kit) {
     return coming;
   };
   function drop() { var was = held; held = null; if (was) was.remove(); return was; }
-  function open(button) {
+  function open(button, typed) {
+    var again = typed !== undefined;
     if (search) return search.open();
     if (held) return;
     var before = doc.activeElement, enter = false;
@@ -197,9 +198,23 @@ priv const OPEN_SCRIPT: str = r#"(function (kit) {
       if (e.key === 'Enter' && !e.isComposing) enter = true;
     });
     doc.body.appendChild(held);
+    held.value = typed || '';
     held.focus({ preventScroll: true });
     // Nothing opens for a reader who has gone elsewhere since
-    kit.search().then(function () { if (!held) return; var was = held; held = null; search.open(was.value, enter, before); was.remove(); }, drop);
+    kit.search().then(function () {
+      if (!held) return;
+      // The site was published anew since this page was loaded. The dialog is for the new page, and opens there
+      if (!again && (window.bloodyOld || {}).search) {
+        history.replaceState(Object.assign({}, history.state, { bdFind: held.value }), '');
+        return location.reload();
+      }
+      var was = held; held = null; search.open(was.value, enter, before); was.remove();
+    }, drop);
+  }
+  var left = history.state && history.state.bdFind;
+  if (typeof left === 'string') {
+    history.replaceState(Object.assign({}, history.state, { bdFind: undefined }), '');
+    open(null, left);
   }
   kit.each('.bd-search-open', function (button) {
     var rest;

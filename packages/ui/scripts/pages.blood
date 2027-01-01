@@ -61,9 +61,11 @@ priv const PAGES_SCRIPT: str = r#"(function () {
   }
   // What stands beside the panel and can differ from page to page
   var BESIDE = '.bd-languages, .bd-switch, .bd-header-tabs, .bd-notice', ABOUT = 'link[rel="canonical"], link[rel="alternate"], meta[name="description"], meta[name="robots"], meta[name^="twitter:"], meta[property]';
+  // Both change when the site is published anew, and then the next page is loaded whole
+  function styles(of) { var link = of.getElementById('bd-css'); return link && link.getAttribute('href'); }
   function read(page) {
     var next = new DOMParser().parseFromString(page.text, 'text/html'), html = next.documentElement, end = next.getElementById('bd-end'), own = doc.getElementById('bd-end');
-    var alike = html.dataset.early === root.dataset.early && html.lang === root.lang && html.dataset.layout === root.dataset.layout && end && own && end.getAttribute('src') === own.getAttribute('src');
+    var alike = html.dataset.early === root.dataset.early && html.lang === root.lang && html.dataset.layout === root.dataset.layout && end && own && end.getAttribute('src') === own.getAttribute('src') && styles(next) === styles(doc);
     page.main = next.getElementById('content');
     page.beside = all(BESIDE, next);
     if (!alike || !page.main || page.beside.length !== all(BESIDE).length) { page.unlike = true; throw new Error('another kind of page'); }
