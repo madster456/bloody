@@ -558,7 +558,7 @@ test "a row of the tree holds nothing but its link" {
     assert made(out) == "<ul><li><a href=\"/docs/values\">Values &amp; types</a></ul>"
     let badged = std.bytes.Bytes.new()
     push_tree(mut badged, test_site(), no_pages(), [bloody.Node.Page { name: "Add a pet", url: "/docs/add", icon: "", external: false, badge: "POST" }], "", 0, true)
-    assert made(badged) == "<ul><li><a href=\"/docs/add\">Add a pet <small>POST</small></a></ul>"
+    assert made(badged) == "<ul><li><a href=\"/docs/add\">Add a pet <small class=\"bd-oa-adds\">POST</small></a></ul>"
 }
 
 test "the shapes of icons are written once on a page" {
