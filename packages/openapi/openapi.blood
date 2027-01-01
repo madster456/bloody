@@ -26,9 +26,14 @@ pub struct Options {
     pub icon: str = "code"
     /// Whether the API is a part of the site with a sidebar of its own.
     pub root: bool = false
-    /// Whether a page has a panel that fills in a request and sends it from the reader's browser. The
-    /// API has to allow the site's address to call it (CORS).
-    pub playground: bool = false
+    /// Whether each operation has a button that opens the playground: a form for the whole request, the
+    /// code of it, and the answer. Requests go from the reader's browser, so the API has to allow the
+    /// site's address to call it (CORS), unless there is a `proxy`.
+    pub playground: bool = true
+    /// A program that passes requests of the playground on, for an API that does not allow the site:
+    /// an address with `{url}` in it, such as `https://proxy.example.com/?url={url}`. It sees all that
+    /// readers send, keys too, so take one of your own.
+    pub proxy: str = ""
     /// The languages of the example requests, in this order: `curl`, `javascript`, `python`, `go` and
     /// `blood`. Empty leaves them out.
     pub samples: Vec<str> = ["curl", "javascript", "python", "go", "blood"]
@@ -118,6 +123,9 @@ pub fn parse(text: str, folder: str, options: Options) -> Api {
         if !LANGUAGES.split(" ").contains(name) { api.problems.push("There are no example requests in `$name`. The languages are ${LANGUAGES.replace(" ", ", ")}.") }
     }
     api.tree = tree
+    if api.options.proxy.len() > 0 && (!api.options.proxy.contains("{url}") || !(api.options.proxy.starts_with("https://") || api.options.proxy.starts_with("http://") || api.options.proxy.starts_with("/"))) {
+        api.problems.push("`proxy` is `${api.options.proxy}`, which is not an address with `{url}` in it, such as `https://proxy.example.com/?url={url}`.")
+    }
     if operations_of(api.tree).len() == 0 { api.problems.push("The file has no operations: nothing under `paths` or `webhooks`.") }
     api
 }
@@ -154,13 +162,17 @@ priv fn add_api(mut site: bloody.Site, move api: Api) {
         site.apis.push(bloody.ApiFile { url, page, title: title_of(api), server, text: public_json(api.tree) })
     }
     for page in api.files() { site.files.push(page.clone()) }
-    for one in site.components {
-        if one.name == "api-operation" { return }
+    if api.options.playground && !site.theme.page_scripts.any({ one => one.name == "playground" }) {
+        site.theme.page_scripts.push(bloody.PageScript { name: "playground", marks: [], script: play_script(), asked: true })
     }
+    if site.components.any({ one => one.name == "api-operation" }) { return }
     site.components.append_cloned(components())
     site.style.push(STYLE)
-    site.theme.script.push(SCRIPT)
+    site.theme.page_scripts.push(page_script())
 }
+
+/// What the pages of an API need of a script, without the playground.
+pub fn page_script() -> bloody.PageScript { bloody.PageScript { name: "api", marks: ["bd-oa", "bd-oa-copy"], script: slim(SCRIPT) } }
 
 /// The operations by their first tag: the tags in the order of the file's own list, then the others,
 /// and those without a tag at the end.

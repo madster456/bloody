@@ -46,6 +46,10 @@ components:
         parent: {$$ref: '#/components/schemas/Pet'}
 "
 
+priv fn pet_page(api: str, options: Options) -> str {
+    drawn(page_at(parse(api, "api", options).files(), "api/pets/get-pet.md")).html
+}
+
 priv fn page_at(files: Vec<bloody.File>, path: str) -> str {
     for file in files {
         if file.path == path { return file.text.clone() }
@@ -126,13 +130,13 @@ test "an operation shows what it takes, what it answers and who may call it" {
     for heading in done.toc { titles.push(heading.text.clone()) }
     assert std.text.join(titles, ", ") == "Authorization, Path parameters, Query parameters, Headers, Responses"
     assert html.contains("Bearer token") && html.contains("in the header <code>Authorization: Bearer …</code>")
-    assert html.contains("What it is called.") && html.contains("at most 40 characters")
-    assert html.contains(">deprecated<") && html.contains("Pet, as above") && html.contains(">required<")
+    assert html.contains("What it is called.") && html.contains(">at most 40 characters</span>")
+    assert html.contains(">deprecated<") && html.contains("as above") && html.contains(">required<")
     // The answer without a description says what its code means.
     assert html.contains(">Not found<")
     // The server without a host is on the site's own.
     assert html.contains("https://pets.test/v1/pets/7")
-    assert !html.contains(":::") && !html.contains("::part") && !html.contains("bd-oa-try")
+    assert !html.contains(":::") && !html.contains("::part") && html.contains("class=\"bd-oa-play\"")
 }
 
 test "who may call an operation is its own say, then the file's" {
@@ -151,28 +155,57 @@ test "who may call an operation is its own say, then the file's" {
 test "a webhook is told from the side of who gets it" {
     let html = drawn(page_at(parse(PETS, "api", Options { playground: true }).files(), "api/webhooks/pet-found.md")).html
     assert html.contains("The API sends this request to your server.")
-    assert !html.contains("curl") && !html.contains("bd-oa-try") && html.contains("Rex")
+    assert !html.contains("curl") && !html.contains("bd-oa-play") && !html.contains("bd-oa-data") && html.contains("Rex")
 }
 
-test "the panel is there only when it is asked for, and keeps no secret" {
-    let html = drawn(page_at(parse(PETS, "api", Options { playground: true }).files(), "api/pets/get-pet.md")).html
-    assert html.contains("<details class=\"bd-oa-try\" id=\"try\" data-search=\"off\">")
-    assert html.contains("data-method=\"GET\" data-path=\"/pets/{id}\"")
-    assert html.contains("type=\"password\"") && html.contains("autocomplete=\"off\"")
-    for word in ["localStorage", "sessionStorage", "document.cookie", "indexedDB"] { assert !SCRIPT.contains(word) }
-    assert SCRIPT.contains("credentials: 'omit'")
+test "the playground is there unless it is turned off, and keeps no secret" {
+    let html = pet_page(PETS, Options {})
+    assert html.contains("<button type=\"button\" class=\"bd-oa-play\"") && html.contains("class=\"bd-oa-data\"")
+    assert html.contains("\"method\":\"GET\",\"path\":\"/pets/{id}\"")
+    let without = pet_page(PETS, Options { playground: false })
+    assert !without.contains("bd-oa-play") && !without.contains("bd-oa-data") && without.contains("curl")
+    let script = play_script()
+    for word in ["localStorage", "sessionStorage", "document.cookie", "indexedDB", "insertAdjacentHTML"] { assert !script.contains(word) && !SCRIPT.contains(word) }
+    assert script.contains("credentials: 'omit'") && script.contains("'text' : 'password'")
+    // Pages load what a playground needs when a reader opens one.
+    assert SCRIPT.len() < 4000 && script.len() < 60000
+}
+
+test "a playground has the examples and the kinds of the file, and nothing in it ends its element" {
+    let api = PETS.replace("description: What is known of one animal.", "description: What is known.").replace("example: 7}", "example: '</script><img src=x>'}")
+    let html = pet_page(api, Options {})
+    let data = html.split("class=\"bd-oa-data\">")[1].split("</script>")[0].clone()
+    assert data.contains("u003c/script>") && data.contains("u003cimg src=x>") && !data.contains("<")
+    assert data.contains("\"place\":\"path\"") && data.contains("\"place\":\"query\"") && data.contains("\"place\":\"header\"")
+}
+
+test "an address for a playground to go through needs a place for the request's own" {
+    assert parse(PETS, "api", Options { proxy: "/proxy?url={url}" }).problems.len() == 0
+    let said = parse(PETS, "api", Options { proxy: "/proxy" }).problems
+    assert said.len() == 1 && said[0].contains("{url}")
+}
+
+test "a body that holds itself says so, and a page has its types" {
+    let html = pet_page(PETS, Options {})
+    assert html.contains("export interface Pet {") && html.contains("parent?: Pet")
+    let put = ""
+    for file in parse(PETS, "api", Options {}).files() {
+        if file.text.contains("badge: PUT") { put = drawn(file.text).html }
+    }
+    assert put.contains("\"kind\":\"again\",\"at\":\"Pet\"") && put.contains("\"id\":\"Pet\"")
 }
 
 test "an API speaks the site's words" {
-    let labels = Labels { responses: "Antworten", required: "nötig", at_most: "höchstens {1}", characters: "{1} Zeichen", operations: "Aufrufe", example_request: "Beispiel", panel: PanelLabels { send: "Senden", fill_in: "Erst {1} ausfüllen." } }
-    let files = parse(PETS, "api", Options { labels, playground: true }).files()
+    let labels = Labels { responses: "Antworten", required: "nötig", at_most: "höchstens {1}", characters: "{1} Zeichen", operations: "Aufrufe", example_request: "Beispiel", panel: PanelLabels { try_it: "Ausprobieren", send: "Senden", fill_in: "Erst {1} ausfüllen." } }
+    let files = parse(PETS, "api", Options { labels }).files()
     let html = drawn(page_at(files, "api/pets/get-pet.md")).html
-    for word in [">nötig<", "höchstens 40 Zeichen", "Beispiel", ">Senden</button>", "Erst {1} ausfüllen."] { assert html.contains(word) }
+    for word in [">nötig<", "höchstens 40 Zeichen", "Beispiel", "Ausprobieren", "&quot;send&quot;:&quot;Senden&quot;", "Erst {1} ausfüllen."] { assert html.contains(word) }
     // The anchor stays what it was, so that links do not break with the language.
     assert html.contains("<h2 id=\"responses\">Antworten")
     assert page_at(files, "api/operations/meta.json").contains("Aufrufe")
     // English words travel with no page.
-    assert !page_at(parse(PETS, "api", Options { playground: true }).files(), "api/pets/get-pet.md").contains("at_most")
+    let plain = page_at(parse(PETS, "api", Options {}).files(), "api/pets/get-pet.md")
+    assert !plain.contains("at_most") && !drawn(plain).html.contains("data-words")
 }
 
 test "what is wrong with a file is said on its first page" {
