@@ -70,22 +70,30 @@ priv fn fence_for(code: str) -> str {
     "`".repeat(longest + 1)
 }
 
-/// Codes beside one another in tabs, or a single one under its name. Tabs of the same `group`
-/// change together, on this page and on the next.
+/// Codes beside one another in tabs. Tabs of the same `group` change together, on this page and on
+/// the next.
 priv fn push_codes(mut out: std.bytes.Bytes, codes: Vec<Code>, group: str) {
     for code in codes {
         let fence = fence_for(code.text)
         let label = "\"${code.label.replace("\"", "'").replace("\n", " ")}\""
         out.push_str(fence)
         out.push_str(code.lang)
-        out.push_str(if codes.len() > 1 { " tab=$label" } else { " title=$label" })
-        if codes.len() > 1 && group.len() > 0 { out.push_str(" tab-group=\"$group\"") }
+        out.push_str(" tab=$label")
+        if group.len() > 0 { out.push_str(" tab-group=\"$group\"") }
         out.push_byte('\n')
         out.push_str(code.text)
         out.push_byte('\n')
         out.push_str(fence)
         out.push_str("\n\n")
     }
+}
+
+/// Codes under one title, in the column beside an operation.
+priv fn push_examples(mut out: std.bytes.Bytes, title: str, codes: Vec<Code>, group: str) {
+    if codes.len() == 0 { return }
+    out.push_str(":::api-example{title=\"${title.replace("\"", "'")}\"}\n")
+    push_codes(mut out, codes, group)
+    out.push_str(":::\n\n")
 }
 
 /// How the parts of an operation are written: the headings, one level under `level`, and what the
@@ -135,6 +143,7 @@ priv fn body_forms(t: Tree, holder: u64, way: Way, l: Labels) -> Vec<Form> {
     for media in media_of(t, holder) {
         let w = Walk { way, labels: l.clone() }
         let row = if media.schema > 0 { describe(t, shape_of(t, media.schema), "", mut w) } else { Row { name: "" } }
+        let types = if row.rows.len() > 0 { typescript_of(t, media.schema, way) } else { "" }
         let text = std.json.encode<Row>(row)
         let at = seen.len()
         for i in 0..seen.len() {
@@ -147,7 +156,7 @@ priv fn body_forms(t: Tree, holder: u64, way: Way, l: Labels) -> Vec<Form> {
             forms[at].media = both
         } else {
             seen.push(text)
-            forms.push(Form { media: media.name.clone(), row })
+            forms.push(Form { media: media.name.clone(), row, types })
         }
     }
     forms
@@ -373,8 +382,8 @@ priv fn push_operation(mut out: std.bytes.Bytes, api: Api, op: Operation, doc: s
     out.push_str("::::api-operation\n::part[Operation]\n\n")
     let line = RequestLine { method: op.method.clone(), path: op.path.clone(), hook: op.hook, deprecated: flag_at(t, op.node, "deprecated") }
     if !op.hook { line.servers = servers.clone() }
+    if api.options.playground && !op.hook { line.play.push(play_of(api, op, servers, f.prefix)) }
     push_block<RequestLine>(mut out, l, "api-request", line)
-    if api.options.playground && !op.hook { push_block<Trial>(mut out, l, "api-try", trial_of(t, op, servers, f.prefix, l)) }
     push_text(mut out, doc)
     let more = child(t, op.node, "externalDocs")
     if text_at(t, more, "url").len() > 0 {
@@ -384,23 +393,11 @@ priv fn push_operation(mut out: std.bytes.Bytes, api: Api, op: Operation, doc: s
 
     out.push_str("::part[Examples]\n\n")
     if op.hook {
-        push_codes(mut out, body_codes(t, op, l), "")
+        push_examples(mut out, l.example_bodies, body_codes(t, op, l), "")
     } else {
-        let codes = request_codes(api, op, server)
-        if codes.len() > 0 {
-            out.push_str("${l.example_request}\n\n")
-            push_codes(mut out, codes, "api-code")
-        }
-        let bodies = body_codes(t, op, l)
-        if bodies.len() > 0 {
-            out.push_str("${l.example_bodies}\n\n")
-            push_codes(mut out, bodies, "")
-        }
-        let answers = answer_codes(t, op)
-        if answers.len() > 0 {
-            out.push_str("${l.example_response}\n\n")
-            push_codes(mut out, answers, "")
-        }
+        push_examples(mut out, l.example_request, request_codes(api, op, server), "api-code")
+        push_examples(mut out, l.example_bodies, body_codes(t, op, l), "")
+        push_examples(mut out, l.example_response, answer_codes(t, op), "")
     }
 
     out.push_str("::part[Details]\n\n")
@@ -512,14 +509,15 @@ priv fn Api.front(api: Api, groups: Vec<Group>, flat: bool) -> str {
     push_front(mut out, api, title_of(api), lead, [summary_line(lead, rest, "")])
     if api.problems.len() > 0 { push_block<Vec<str>>(mut out, l, "api-problems", api.problems) }
     let facts: Vec<Choice> = []
+    let servers: Vec<Server> = []
     let version = text_at(t, info, "version")
     if version.len() > 0 { facts.push(Choice { value: l.version.clone(), doc: version }) }
     if api.options.server.len() > 0 {
-        facts.push(Choice { value: l.server.clone(), doc: "`${api.options.server}`" })
+        servers.push(Server { url: api.options.server.clone() })
     } else {
         for item in list_at(t, 1, "servers") {
             let server = server_of(t, item)
-            facts.push(Choice { value: if server.doc.len() > 0 { server.doc } else { l.server.clone() }, doc: "`${if server.url.len() > 0 { server.url } else { "/" }}`" })
+            servers.push(Server { url: if server.url.len() > 0 { server.url } else { "/" }, doc: server.doc })
         }
     }
     let contact = child(t, info, "contact")
@@ -536,7 +534,7 @@ priv fn Api.front(api: Api, groups: Vec<Group>, flat: bool) -> str {
     let terms = text_at(t, info, "termsOfService")
     if terms.len() > 0 { facts.push(Choice { value: l.terms.clone(), doc: "[$terms]($terms)" }) }
     if api.published.len() > 0 { facts.push(Choice { value: l.description.clone(), doc: "[OpenAPI](${api.published})" }) }
-    if facts.len() > 0 { push_block<Vec<Choice>>(mut out, l, "api-facts", facts) }
+    if facts.len() > 0 || servers.len() > 0 { push_block<Facts>(mut out, l, "api-facts", Facts { servers, facts }) }
     push_text(mut out, rest)
     for group in groups {
         out.push_str("## ${heading_text(group.title)}\n\n")

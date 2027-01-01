@@ -11,6 +11,18 @@ priv struct RequestLine {
     servers: Vec<Server> = []
     hook: bool = false
     deprecated: bool = false
+    /// What the playground needs, when there is one. One at most.
+    @std.Json(omit_empty: true)
+    play: Vec<Play> = []
+}
+
+/// `:::api-facts`: what the first page says about the API before its operations.
+@derive(std.Json)
+priv struct Facts {
+    @std.Json(omit_empty: true)
+    servers: Vec<Server> = []
+    @std.Json(omit_empty: true)
+    facts: Vec<Choice> = []
 }
 
 /// A run of rows, whose anchors start with `id`.
@@ -25,6 +37,9 @@ priv struct Table {
 priv struct Form {
     media: str
     row: Row
+    /// The same as types of TypeScript.
+    @std.Json(omit_empty: true)
+    types: str = ""
 }
 
 /// `:::api-body`: what a request carries.
@@ -87,40 +102,4 @@ priv struct Door {
 @derive(std.Json)
 priv struct Access {
     ways: Vec<Door>
-}
-
-/// One thing to fill in before a request is sent.
-@derive(std.Json)
-priv struct Input {
-    name: str
-    /// `path`, `query`, `header`, `cookie`, or `body` for a field of a form.
-    place: str
-    kind: str
-    required: bool = false
-    /// What it holds at first.
-    @std.Json(omit_empty: true)
-    value: str = ""
-    @std.Json(omit_empty: true)
-    choices: Vec<str> = []
-    /// How a list is written: `each`, or what stands between its values.
-    @std.Json(omit_empty: true)
-    list: str = ""
-    file: bool = false
-}
-
-/// `:::api-try`: the panel that sends a request.
-@derive(std.Json)
-priv struct Trial {
-    id: str
-    method: str
-    path: str
-    servers: Vec<Server>
-    ways: Vec<Door> = []
-    inputs: Vec<Input> = []
-    /// The media type of the body. Empty when there is none.
-    @std.Json(omit_empty: true)
-    media: str = ""
-    /// The body as text, for one that is not a form.
-    @std.Json(omit_empty: true)
-    body: str = ""
 }

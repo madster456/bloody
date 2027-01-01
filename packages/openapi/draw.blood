@@ -15,7 +15,7 @@ pub fn components() -> Vec<bloody.Component> {
         bloody.Component { name: "api-auth", render: api_auth, raw: true, markdown: .Some(auth_markdown) },
         bloody.Component { name: "api-body", render: api_body, raw: true, markdown: .Some(body_markdown) },
         bloody.Component { name: "api-responses", render: api_responses, raw: true, markdown: .Some(responses_markdown) },
-        bloody.Component { name: "api-try", render: api_try, raw: true, markdown: .Some(nothing) },
+        bloody.Component { name: "api-example", render: api_example, markdown: .Some(example_markdown) },
     ]
 }
 
@@ -92,8 +92,27 @@ priv fn operation_markdown(p: bloody.Props) -> str {
 
 /// `:::api-list`: operations, each with its method, its page and its path.
 priv fn api_list(p: bloody.Props) -> str {
-    "<div class=\"bd-oa-list\">\n${p.body}\n</div>\n"
+    let body = p.body.clone()
+    for method in ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"] {
+        let name = std.text.upper(method)
+        body = body.replace("<li><code>$name</code>", "<li><code class=\"${method_class(method)}\">$name</code>")
+    }
+    "<div class=\"bd-oa-list\">\n$body\n</div>\n"
 }
+
+/// `:::api-example`: codes under a title, which stands in one line with their tabs.
+priv fn api_example(p: bloody.Props) -> str {
+    let title = p.attr("title")
+    let out = std.bytes.Bytes.with_capacity(p.body.len() + 128)
+    out.push_str("<div class=\"bd-oa-example\" style=\"--bd-oa-title: ${title.len()}ch\"><p>")
+    bloody.html.push_escaped(mut out, title)
+    out.push_str("</p>\n")
+    out.push_str(p.body)
+    out.push_str("</div>\n")
+    out.to_str() ?? ""
+}
+
+priv fn example_markdown(p: bloody.Props) -> str { "${p.attr("title")}:\n\n${p.body.trim()}\n" }
 
 /// `:::api-text`: a comment of the file.
 priv fn api_text(p: bloody.Props) -> str {
@@ -105,8 +124,6 @@ priv fn text_markdown(p: bloody.Props) -> str {
     read_value<str>(p.source) ?? ""
 }
 
-priv fn nothing(_p: bloody.Props) -> str { "" }
-
 priv fn api_problems(p: bloody.Props) -> str {
     let found = read_value<Vec<str>>(p.source) ?? return unreadable(p.name)
     let out = ""
@@ -114,12 +131,27 @@ priv fn api_problems(p: bloody.Props) -> str {
     out
 }
 
-/// `:::api-facts`: the version, the addresses and who to ask.
+/// `:::api-facts`: the addresses, the version and who to ask.
 priv fn api_facts(p: bloody.Props) -> str {
-    let facts = read_value<Vec<Choice>>(p.source) ?? return unreadable(p.name)
+    let given = read_value<Facts>(p.source) ?? return unreadable(p.name)
+    let l = labels_in(p.source)
     let out = std.bytes.Bytes.new()
+    if given.servers.len() > 0 {
+        out.push_str("<div class=\"bd-oa-servers\">\n")
+        for server in given.servers {
+            out.push_str("<div class=\"bd-oa-request\"><span class=\"bd-oa-where\">")
+            bloody.html.push_escaped(mut out, if server.doc.len() > 0 { server.doc } else { l.server })
+            out.push_str("</span><code>")
+            push_path(mut out, server.url)
+            out.push_str("</code>")
+            push_copy(mut out, l.copy_address, server.url)
+            out.push_str("</div>\n")
+        }
+        out.push_str("</div>\n")
+    }
+    if given.facts.len() == 0 { return out.to_str() ?? "" }
     out.push_str("<dl class=\"bd-oa-facts\">\n")
-    for fact in facts {
+    for fact in given.facts {
         let (line, _) = prose_parts(fact.doc)
         out.push_str("<div><dt>")
         bloody.html.push_escaped(mut out, fact.value)
@@ -130,9 +162,11 @@ priv fn api_facts(p: bloody.Props) -> str {
 }
 
 priv fn facts_markdown(p: bloody.Props) -> str {
-    let facts = read_value<Vec<Choice>>(p.source) ?? return ""
+    let given = read_value<Facts>(p.source) ?? return ""
+    let l = labels_in(p.source)
     let out = ""
-    for fact in facts { out.push("- ${fact.value}: ${fact.doc}\n") }
+    for server in given.servers { out.push("- ${if server.doc.len() > 0 { server.doc } else { l.server }}: `${server.url}`\n") }
+    for fact in given.facts { out.push("- ${fact.value}: ${fact.doc}\n") }
     out
 }
 
@@ -151,10 +185,35 @@ priv fn push_path(mut out: std.bytes.Bytes, path: str) {
     }
 }
 
+/// The classes of a method, whose color says what a request does: read, add, change or remove.
+priv fn method_class(method: str) -> str {
+    match method {
+        "get" | "head" | "options" | "query" => "bd-oa-method bd-oa-reads"
+        "post" => "bd-oa-method bd-oa-adds"
+        "put" | "patch" => "bd-oa-method bd-oa-changes"
+        "delete" => "bd-oa-method bd-oa-removes"
+        _ => "bd-oa-method"
+    }
+}
+
 priv fn push_method(mut out: std.bytes.Bytes, method: str) {
-    out.push_str(if method == "delete" { "<span class=\"bd-oa-method bd-oa-delete\">" } else { "<span class=\"bd-oa-method\">" })
+    out.push_str("<span class=\"${method_class(method)}\">")
     bloody.html.push_escaped(mut out, std.text.upper(method))
     out.push_str("</span>")
+}
+
+priv fn push_attr(mut out: std.bytes.Bytes, name: str, value: str) {
+    out.push_str(" $name=\"")
+    bloody.html.push_escaped(mut out, value)
+    out.push_byte('"')
+}
+
+/// A button that copies `text`.
+priv fn push_copy(mut out: std.bytes.Bytes, label: str, text: str) {
+    out.push_str("<button type=\"button\" class=\"bd-oa-copy\"")
+    push_attr(mut out, "aria-label", label)
+    push_attr(mut out, "data-copy", text)
+    out.push_str(">${bloody.icon("copy")}${bloody.icon("check")}</button>")
 }
 
 /// `:::api-request`: the method and the path of an operation, and the address it is at.
@@ -174,13 +233,15 @@ priv fn api_request(p: bloody.Props) -> str {
     if line.hook { bloody.html.push_escaped(mut out, line.path) } else { push_path(mut out, line.path) }
     out.push_str("</code>")
     if line.deprecated { out.push_str("<span class=\"bd-oa-mark\">${bloody.html.escape(l.deprecated)}</span>") }
-    if !line.hook {
-        out.push_str("<button type=\"button\" class=\"bd-oa-copy\"")
-        push_attr(mut out, "aria-label", l.copy_address)
-        push_attr(mut out, "data-copy", "$server${line.path}")
-        out.push_str(">${bloody.icon("copy")}${bloody.icon("check")}</button>")
-    }
+    if !line.hook { push_copy(mut out, l.copy_address, "$server${line.path}") }
+    if line.play.len() > 0 { out.push_str("<button type=\"button\" class=\"bd-oa-play\" aria-haspopup=\"dialog\">${bloody.icon("play")}${bloody.html.escape(l.panel.try_it)}</button>") }
     out.push_str("</div>\n")
+    for play in line.play {
+        // As data, which a browser does not run. Without a `<` nothing in it can end the element.
+        out.push_str("<script type=\"application/json\" class=\"bd-oa-data\"${if value_in(p.source).len() < p.source.trim().len() { " data-words=\"${bloody.html.escape(script_labels(l))}\"" } else { "" }}>")
+        out.push_str(std.json.encode<Play>(play).replace("<", "\\u003c"))
+        out.push_str("</script>\n")
+    }
     if line.hook { push_hint(mut out, l.hook) }
     out.to_str() ?? ""
 }
@@ -215,25 +276,21 @@ priv fn push_line(mut out: std.bytes.Bytes, row: Row, l: Labels) {
         bloody.html.push_escaped(mut out, name)
         out.push_str("</span>")
     }
-    if row.kind.len() > 0 || row.limits.len() > 0 {
+    if row.kind.len() > 0 {
         out.push_str("<span class=\"bd-oa-kind\">")
         bloody.html.push_escaped(mut out, row.kind)
-        for i in 0..row.limits.len() {
-            if i > 0 || row.kind.len() > 0 { out.push_str(", ") }
-            push_marked(mut out, row.limits[i])
-        }
         out.push_str("</span>")
     }
+    if row.marks.contains("required") { out.push_str("<span class=\"bd-oa-must\">${bloody.html.escape(l.required)}</span>") }
     for mark in row.marks {
         if mark != "required" { out.push_str("<span class=\"bd-oa-mark\">${bloody.html.escape(mark_name(mark, l))}</span>") }
     }
-    out.push_str(if row.marks.contains("required") { "<span class=\"bd-oa-must\">${bloody.html.escape(l.required)}</span>" } else { "" })
 }
 
-/// The values a field can have, its default and its example.
+/// The values a field can have, its default and its example, and its limits.
 priv fn push_values(mut out: std.bytes.Bytes, row: Row, l: Labels) {
+    let told = false
     if row.choices.len() > 0 {
-        let told = false
         for choice in row.choices { if choice.doc.len() > 0 { told = true } }
         if told {
             out.push_str("<dl class=\"bd-oa-choices\">")
@@ -244,23 +301,32 @@ priv fn push_values(mut out: std.bytes.Bytes, row: Row, l: Labels) {
                 out.push_str("</code></dt><dd>$line</dd></div>")
             }
             out.push_str("</dl>")
-        } else {
-            out.push_str("<p class=\"bd-oa-values\"><span>${bloody.html.escape(if row.choices.len() > 1 { l.one_of } else { l.always })}</span> ")
-            for i in 0..row.choices.len() {
-                if i > 0 { out.push_byte(' ') }
-                out.push_str("<code>")
-                bloody.html.push_escaped(mut out, row.choices[i].value)
-                out.push_str("</code>")
-            }
-            out.push_str("</p>")
         }
+    }
+    let listed = row.choices.len() > 0 && !told
+    if !listed && row.default.len() == 0 && row.example.len() == 0 && row.limits.len() == 0 { return }
+    out.push_str("<p class=\"bd-oa-tags\">")
+    if listed {
+        out.push_str("<span class=\"bd-oa-tag\">${bloody.html.escape(if row.choices.len() > 1 { l.one_of } else { l.always })}")
+        for choice in row.choices {
+            out.push_str(" <code>")
+            bloody.html.push_escaped(mut out, choice.value)
+            out.push_str("</code>")
+        }
+        out.push_str("</span> ")
+    }
+    for limit in row.limits {
+        out.push_str("<span class=\"bd-oa-tag\">")
+        push_marked(mut out, limit)
+        out.push_str("</span> ")
     }
     for (label, value) in [(l.default.clone(), row.default.clone()), (l.example.clone(), row.example.clone())] {
         if value.len() == 0 { continue }
-        out.push_str("<p class=\"bd-oa-values\"><span>${bloody.html.escape(label)}</span> <code>")
+        out.push_str("<span class=\"bd-oa-tag\">${bloody.html.escape(label)} <code>")
         bloody.html.push_escaped(mut out, value)
-        out.push_str("</code></p>")
+        out.push_str("</code></span> ")
     }
+    out.push_str("</p>")
 }
 
 /// One row. It opens when there is something inside it.
@@ -323,6 +389,16 @@ priv fn api_fields(p: bloody.Props) -> str {
     out.to_str() ?? ""
 }
 
+/// How many rows there are in `rows`, with those inside them.
+priv fn rows_within(rows: Vec<Row>) -> u64 {
+    let n: u64 = 0
+    for row in rows { n += 1 + rows_within(row.rows) }
+    n
+}
+
+/// From so many rows on, a reader can look for one by its name.
+priv const WORTH_A_FILTER: u64 = 8
+
 /// The ways a body can be written: what is in the first, and the others closed under it.
 priv fn push_forms(mut out: std.bytes.Bytes, forms: Vec<Form>, id: str, l: Labels) {
     for i in 0..forms.len() {
@@ -333,11 +409,23 @@ priv fn push_forms(mut out: std.bytes.Bytes, forms: Vec<Form>, id: str, l: Label
         bloody.html.push_escaped(mut head, forms[i].media)
         head.push_str("</span>")
         push_line(mut head, row, l)
+        // What can be done with the fields. Inside a `<summary>` it would open and close them.
+        if i == 0 && row.rows.len() > 0 {
+            head.push_str("<span class=\"bd-oa-tools\">")
+            if rows_within(row.rows) >= WORTH_A_FILTER {
+                head.push_str("<input type=\"search\" class=\"bd-oa-filter\"")
+                push_attr(mut head, "placeholder", l.filter)
+                push_attr(mut head, "aria-label", l.filter)
+                head.push_str(" autocomplete=\"off\" spellcheck=\"false\">")
+            }
+            if forms[i].types.len() > 0 { push_copy(mut head, l.copy_types, forms[i].types) }
+            head.push_str("</span>")
+        }
         let text = head.to_str() ?? ""
         if i > 0 {
             out.push_str("<details class=\"bd-oa-form\"><summary><div class=\"bd-oa-line\">$text</div></summary>\n")
         } else {
-            out.push_str("<div class=\"bd-oa-form\"><div class=\"bd-oa-line\">$text</div>\n")
+            out.push_str("<div class=\"bd-oa-form\"><div class=\"bd-oa-line bd-oa-head\">$text</div>\n")
         }
         out.push_str(prose(row.doc))
         push_values(mut out, row, l)
@@ -398,6 +486,15 @@ priv fn status_name(code: str, l: Labels) -> str {
     }
 }
 
+/// The classes of a status code, whose color says how the request went.
+priv fn code_class(code: str) -> str {
+    if code.starts_with("2") { return "bd-oa-code bd-oa-reads" }
+    if code.starts_with("3") { return "bd-oa-code bd-oa-adds" }
+    if code.starts_with("4") { return "bd-oa-code bd-oa-changes" }
+    if code.starts_with("5") { return "bd-oa-code bd-oa-removes" }
+    "bd-oa-code"
+}
+
 /// `:::api-responses`: a row for each status, the first good one open.
 priv fn api_responses(p: bloody.Props) -> str {
     let given = read_value<Answers>(p.source) ?? return unreadable(p.name)
@@ -409,7 +506,7 @@ priv fn api_responses(p: bloody.Props) -> str {
         let (line, rest) = prose_parts(if answer.doc.len() > 0 { answer.doc } else { status_name(answer.code, l) })
         let here = bloody.html.escape(answer.id)
         let head = std.bytes.Bytes.new()
-        head.push_str("<div class=\"bd-oa-line\"><span class=\"bd-oa-code${if answer.code.starts_with("2") { " bd-oa-good" } else { "" }}\">")
+        head.push_str("<div class=\"bd-oa-line\"><span class=\"${code_class(answer.code)}\">")
         bloody.html.push_escaped(mut head, answer.code)
         head.push_str("</span><span class=\"bd-oa-what\">$line</span>")
         if answer.forms.len() > 0 {

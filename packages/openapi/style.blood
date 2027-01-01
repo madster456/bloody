@@ -3,14 +3,21 @@ namespace bloody.openapi
 
 /// Add it to `Site.style`. It draws with the theme's own tokens.
 pub const STYLE: str = r#"
+/* What a request does, and how it went: read or fine, add or elsewhere, change or wrong, remove or broken */
+.bd-oa-reads { --bd-oa-tone: var(--bd-tip); }
+.bd-oa-adds { --bd-oa-tone: light-dark(#0b57c9, #7fb2ff); }
+.bd-oa-changes { --bd-oa-tone: var(--bd-warning); }
+.bd-oa-removes { --bd-oa-tone: var(--bd-danger); }
+.bd-tree small:is(.bd-oa-reads, .bd-oa-adds, .bd-oa-changes, .bd-oa-removes), .bd-tree a[aria-current="page"] small:is(.bd-oa-reads, .bd-oa-adds, .bd-oa-changes, .bd-oa-removes) { color: var(--bd-oa-tone); }
+.bd-oa-method, .bd-prose :not(pre) > code.bd-oa-method { flex: none; padding: 0 0.4375rem; border-radius: var(--bd-radius-chip); background: color-mix(in srgb, var(--bd-oa-tone, var(--bd-muted)) 13%, transparent); color: var(--bd-oa-tone, var(--bd-muted)); font: 500 0.75rem/1.375rem var(--bd-font-mono); }
+.bd-oa-code { flex: none; color: var(--bd-oa-tone, var(--bd-ink)); font: 500 0.8125rem/1.5 var(--bd-font-mono); }
+
 /* An operation: what it is, its examples beside that, and its parts under it */
 .bd-oa { display: grid; grid-template-columns: minmax(0, 1fr); }
 .bd-oa > div { min-width: 0; }
 .bd-prose .bd-oa > div > :first-child { margin-top: 0; }
-.bd-prose .bd-oa-side > p { margin: 0 0 0.5rem; color: var(--bd-muted); font-size: 0.8125rem; }
 .bd-oa-side { margin-bottom: 2rem; }
 .bd-oa-side pre { max-height: 24rem; }
-.bd-prose .bd-oa-side > :is(.bd-code, .bd-code-tabs) { margin-bottom: 1.25rem; }
 @container bd-panel (min-width: 61rem) {
   .bd-oa { grid-template: "top side" auto "rest side" 1fr / minmax(0, 1fr) minmax(0, 27rem); column-gap: 3rem; }
   .bd-oa-top { grid-area: top; margin-bottom: 1.25rem; }
@@ -23,66 +30,83 @@ pub const STYLE: str = r#"
   .bd-oa { grid-template-columns: minmax(0, 1fr) minmax(0, 31rem); }
 }
 
+/* Codes beside an operation: what they are stands in one line with their tabs */
+.bd-oa-example { position: relative; margin: 0 0 1rem; }
+.bd-oa-example:last-child { margin-bottom: 0; }
+.bd-prose .bd-oa-example > p { position: absolute; top: 0.25rem; inset-inline-start: 0.875rem; z-index: 1; margin: 0; color: var(--bd-ink); font-size: 0.8125rem; font-weight: 500; line-height: 2rem; }
+.bd-prose .bd-oa-example > .bd-code-tabs { margin: 0; }
+.bd-oa-example > .bd-code-tabs > .bd-code-bar { margin-inline-start: calc(var(--bd-oa-title, 8ch) + 1.25rem); font-size: 0.8125rem; }
+.bd-oa-example .bd-code-bar > button { padding-inline: 0.5625rem; }
+
 /* The method and the address, as one strip */
-.bd-oa-request { display: flex; align-items: center; gap: 0.25rem 0.75rem; min-height: 2.5rem; margin: 0 0 1rem; padding: 0.375rem 0.375rem 0.375rem 0.875rem; border-radius: var(--bd-radius-card); background: var(--bd-raised); }
-.bd-oa-method { flex: none; font-family: var(--bd-font-mono); font-size: 0.8125rem; font-weight: 500; }
-.bd-oa-delete { color: var(--bd-danger); }
+.bd-oa-request { display: flex; align-items: center; gap: 0.25rem 0.625rem; min-height: 2.75rem; margin: 0 0 1rem; padding: 0.3125rem 0.3125rem 0.3125rem 0.625rem; border: 1px solid var(--bd-line); border-radius: var(--bd-radius-card); background: var(--bd-raised); }
 .bd-prose .bd-oa-request > code { flex: 1 1 0; min-width: 0; padding: 0; background: none; font-size: 0.8125rem; line-height: 1.5; overflow-wrap: anywhere; }
 .bd-oa-base { color: var(--bd-faint); }
-.bd-oa-request var { font-style: normal; text-decoration: underline; text-decoration-color: var(--bd-line-strong); text-underline-offset: 0.25em; }
-.bd-oa-copy { display: none; flex: none; width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: var(--bd-radius-control); background: none; color: var(--bd-muted); cursor: pointer; }
-.bd-oa-js .bd-oa-copy { display: grid; place-items: center; }
+.bd-oa-request var { padding: 0 0.1875rem; border-radius: 4px; background: var(--bd-active); font-style: normal; }
+.bd-oa-copy { display: none; flex: none; width: 1.875rem; height: 1.875rem; padding: 0; border: 0; border-radius: var(--bd-radius-control); background: none; color: var(--bd-muted); cursor: pointer; }
+.bd-oa-play { display: none; flex: none; align-items: center; gap: 0.375rem; height: 2rem; padding: 0 0.75rem 0 0.5625rem; border: 0; border-radius: var(--bd-radius-control); background: var(--bd-ink); color: var(--bd-panel); font: 500 0.8125rem/1 var(--bd-font-sans); cursor: pointer; }
+.bd-oa-play .bd-icon { width: 0.875rem; height: 0.875rem; }
+.bd-oa-play:hover { background: color-mix(in srgb, var(--bd-ink) 86%, var(--bd-panel)); }
+.bd-oa-play[data-busy] { opacity: 0.7; }
 /* What needs the script has its place before the script is here, so nothing moves when it comes */
-@media (scripting: enabled) { .bd-oa-copy { display: grid; place-items: center; } }
+.bd-oa-js .bd-oa-copy, .bd-oa-panel .bd-oa-copy { display: grid; place-items: center; }
+.bd-oa-js .bd-oa-play { display: inline-flex; }
+@media (scripting: enabled) {
+  .bd-oa-copy { display: grid; place-items: center; }
+  .bd-oa-play { display: inline-flex; }
+}
 .bd-oa-copy:hover { background: var(--bd-active); color: var(--bd-ink); }
 .bd-oa-copy .bd-icon + .bd-icon, .bd-oa-copy[data-done] .bd-icon { display: none; }
 .bd-oa-copy[data-done] .bd-icon + .bd-icon { display: block; color: var(--bd-tip); }
 .bd-oa-mark { padding: 0 0.375rem; border-radius: var(--bd-radius-chip); background: var(--bd-active); color: var(--bd-muted); font-size: 0.75rem; line-height: 1.25rem; white-space: nowrap; }
 .bd-prose .bd-oa-hint { margin: 0 0 0.75rem; color: var(--bd-muted); font-size: 0.875rem; }
-.bd-prose .bd-oa-try .bd-oa-hint { margin: 0.25rem 0; }
 .bd-prose .bd-oa-label { margin: 0 0 0.5rem; color: var(--bd-muted); font-size: 0.8125rem; font-weight: 500; }
 .bd-prose .bd-oa-rows + .bd-oa-label { margin-top: 1rem; }
 
-/* Rows: parameters, properties and answers. `--bd-oa-row` is what a row stands on, one step from
-   the ground around it, so the rows inside a row show as such */
-.bd-oa-rest, .bd-oa-top { --bd-oa-row: var(--bd-raised); --bd-oa-in: var(--bd-panel); }
-.bd-oa-rows { margin: 0 0 1.5rem; border-radius: var(--bd-radius-card); overflow: hidden; font-size: 0.875rem; line-height: 1.5; }
-.bd-oa-row { min-width: 0; background: var(--bd-oa-row); }
-.bd-oa-rows > * + * { border-top: 1px solid var(--bd-oa-in); }
-.bd-oa-row > summary, div.bd-oa-row { position: relative; padding: 0.625rem 0.875rem; }
+/* Rows: parameters, properties and answers, in a frame. Rows inside a row stand on a line of their own */
+.bd-oa-rows { margin: 0 0 1.5rem; overflow: hidden; border: 1px solid var(--bd-line); border-radius: var(--bd-radius-card); font-size: 0.875rem; line-height: 1.5; }
+.bd-oa-row { min-width: 0; }
+.bd-oa-row[hidden] { display: none; }
+.bd-oa-rows > * + * { border-top: 1px solid var(--bd-line); }
+.bd-oa-row > summary, div.bd-oa-row { position: relative; padding: 0.6875rem 0.875rem; }
 .bd-oa-row > summary { padding-right: 2.25rem; list-style: none; cursor: pointer; }
 .bd-oa-row > summary::-webkit-details-marker { display: none; }
-.bd-oa-row > summary:hover { background: var(--bd-active); }
-.bd-oa-row > summary:hover .bd-oa-mark { background: var(--bd-oa-in); }
+.bd-oa-row > summary:hover { background: var(--bd-raised); }
 .bd-oa-row > summary:focus-visible { outline-offset: -2px; border-radius: var(--bd-radius-card); }
-.bd-oa-row > summary::after { content: ""; position: absolute; top: 1.125rem; right: 1rem; width: 0.375rem; height: 0.375rem; border: solid var(--bd-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); transition: transform 120ms; }
+.bd-oa-row > summary::after { content: ""; position: absolute; top: 1.1875rem; right: 1rem; width: 0.375rem; height: 0.375rem; border: solid var(--bd-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); transition: transform 120ms; }
 .bd-oa-row[open] > summary::after { transform: translateY(-0.125rem) rotate(135deg); }
-.bd-oa-row:target { background: var(--bd-active); }
+.bd-oa-row:target { background: var(--bd-raised); }
 .bd-oa-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.625rem; min-width: 0; }
 .bd-oa-name { font-family: var(--bd-font-mono); font-size: 0.8125rem; font-weight: 500; overflow-wrap: anywhere; }
 .bd-oa-said { font-family: inherit; font-size: 0.875rem; }
-.bd-oa-kind { min-width: 0; color: var(--bd-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
-.bd-oa-must { margin-left: auto; color: var(--bd-muted); font-size: 0.8125rem; }
+.bd-oa-said ~ .bd-oa-kind { font-family: inherit; font-size: 0.8125rem; }
+.bd-oa-kind { min-width: 0; color: var(--bd-muted); font-family: var(--bd-font-mono); font-size: 0.75rem; overflow-wrap: anywhere; }
+.bd-oa-must { color: var(--bd-warning); font-size: 0.75rem; }
 .bd-prose .bd-oa-rows :not(pre) > code, .bd-prose .bd-oa-form > .bd-oa-line code { padding: 0; background: none; font-size: 0.8125rem; }
-.bd-prose .bd-oa-row p, .bd-prose .bd-oa-row ul, .bd-prose .bd-oa-row ol { max-width: 42rem; margin: 0.125rem 0 0; color: var(--bd-muted); }
+.bd-prose .bd-oa-row p, .bd-prose .bd-oa-row ul, .bd-prose .bd-oa-row ol { max-width: 42rem; margin: 0.1875rem 0 0; color: var(--bd-muted); }
 .bd-prose .bd-oa-row p + p { margin-top: 0.375rem; }
-.bd-prose .bd-oa-values { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem; margin-top: 0.375rem !important; font-size: 0.8125rem; }
-.bd-oa-values > span { margin-right: 0.25rem; }
-.bd-prose .bd-oa-values > code { padding: 0 0.375rem !important; border-radius: var(--bd-radius-chip); background: var(--bd-oa-in) !important; color: var(--bd-ink); line-height: 1.375rem; }
+.bd-prose .bd-oa-row .bd-oa-tags { display: flex; flex-wrap: wrap; gap: 0.3125rem; max-width: none; margin-top: 0.5rem; font-size: 0.75rem; }
+.bd-oa-tag { min-width: 0; padding: 0 0.4375rem; border: 1px solid var(--bd-line); border-radius: var(--bd-radius-chip); color: var(--bd-muted); line-height: 1.375rem; overflow-wrap: anywhere; }
+.bd-prose .bd-oa-rows .bd-oa-tag > code { color: var(--bd-ink); font-size: 0.75rem; }
+.bd-oa-tag > code + code { margin-inline-start: 0.375rem; }
 .bd-prose .bd-oa-choices { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0.5rem 0 0; font-size: 0.8125rem; }
 .bd-oa-choices > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .bd-oa-choices :is(dt, dd) { margin: 0; overflow-wrap: anywhere; }
 .bd-oa-choices dd { color: var(--bd-muted); }
-.bd-oa-open { padding: 0 0.875rem 0.875rem; --bd-oa-row: var(--bd-panel); --bd-oa-in: var(--bd-raised); }
-.bd-oa-open .bd-oa-open { padding: 0 0.625rem 0.625rem; --bd-oa-row: var(--bd-raised); --bd-oa-in: var(--bd-panel); }
-.bd-oa-open .bd-oa-open .bd-oa-open { --bd-oa-row: var(--bd-panel); --bd-oa-in: var(--bd-raised); }
-.bd-oa-open .bd-oa-open .bd-oa-open .bd-oa-open { --bd-oa-row: var(--bd-raised); --bd-oa-in: var(--bd-panel); }
+.bd-oa-open { padding: 0 0.875rem 0.875rem; }
 .bd-oa-open > .bd-oa-rows, .bd-oa-open .bd-oa-form > .bd-oa-rows { margin-bottom: 0; border-radius: var(--bd-radius-control); }
 .bd-oa-open > * + .bd-oa-rows { margin-top: 0.625rem; }
 .bd-oa-open > .bd-oa-form + .bd-oa-label { margin-top: 1rem; }
 
-/* A form of a body: its media type, and what is in it */
+/* A form of a body: its media type, what can be done with its fields, and the fields */
 .bd-oa-form > .bd-oa-line, .bd-oa-form > summary { margin-bottom: 0.625rem; }
+.bd-oa-head { align-items: center; min-height: 1.875rem; }
+.bd-oa-tools { display: flex; align-items: center; gap: 0.25rem; margin-inline-start: auto; }
+.bd-oa-filter { display: none; width: 9.5rem; height: 1.875rem; padding: 0 0.625rem; border: 1px solid var(--bd-line); border-radius: var(--bd-radius-control); background: none; color: var(--bd-ink); font: 400 0.8125rem/1 var(--bd-font-sans); }
+.bd-oa-js .bd-oa-filter { display: block; }
+@media (scripting: enabled) { .bd-oa-filter { display: block; } }
+.bd-oa-filter::placeholder { color: var(--bd-faint); opacity: 1; }
+.bd-oa-filter:hover { border-color: var(--bd-line-strong); }
 .bd-oa-media { font-family: var(--bd-font-mono); font-size: 0.8125rem; }
 .bd-prose .bd-oa-form > p { margin-bottom: 0.75rem; }
 .bd-oa-form > summary { display: flex; align-items: center; gap: 0.75rem; width: fit-content; list-style: none; cursor: pointer; }
@@ -94,97 +118,185 @@ pub const STYLE: str = r#"
 .bd-oa-open > .bd-oa-form > summary:last-child, .bd-oa-open > .bd-oa-form > .bd-oa-line:last-child { margin-bottom: 0; }
 
 /* Answers */
-.bd-oa-code { min-width: 2.25rem; font-family: var(--bd-font-mono); font-size: 0.8125rem; font-weight: 500; }
-.bd-oa-good { color: var(--bd-tip); }
+.bd-oa-line > .bd-oa-code { min-width: 2.25rem; }
 .bd-oa-what { flex: 1 1 12rem; min-width: 0; }
 
-/* The first page: facts about the API, and what it can do */
-.bd-oa-facts { display: grid; gap: 1px; margin: 0 0 1.125rem; border-radius: var(--bd-radius-card); overflow: hidden; font-size: 0.875rem; line-height: 1.5; }
-.bd-oa-facts > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0 1rem; padding: 0.5rem 0.875rem; background: var(--bd-raised); }
-.bd-oa-facts dt { color: var(--bd-muted); }
-.bd-oa-facts dd { margin: 0; overflow-wrap: anywhere; }
+/* The first page: where the API is, facts about it, and what it can do */
+.bd-oa-servers { display: grid; gap: 0.5rem; margin: 0 0 1rem; }
+.bd-oa-servers > .bd-oa-request { margin: 0; padding-inline-start: 0.875rem; }
+.bd-oa-where { flex: none; color: var(--bd-muted); font-size: 0.8125rem; }
+.bd-prose .bd-oa-facts { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; margin: 0 0 1.5rem; font-size: 0.875rem; line-height: 1.5; }
+.bd-oa-facts > div { display: flex; gap: 0.5rem; min-width: 0; }
+.bd-oa-facts dt { flex: none; color: var(--bd-muted); font-weight: 400; }
+.bd-oa-facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .bd-prose .bd-oa-facts dd code { padding: 0; background: none; font-size: 0.8125rem; }
-.bd-prose .bd-oa-list ul { margin: 0 0 1.5rem; padding: 0; border-radius: var(--bd-radius-card); overflow: hidden; list-style: none; font-size: 0.875rem; }
-.bd-prose .bd-oa-list li { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.625rem; margin: 0; padding: 0.5625rem 0.875rem; background: var(--bd-raised); color: var(--bd-muted); }
-.bd-prose .bd-oa-list li + li { border-top: 1px solid var(--bd-panel); }
-.bd-prose .bd-oa-list li:hover { background: var(--bd-active); }
+.bd-prose .bd-oa-list ul { margin: 0 0 1.5rem; padding: 0; overflow: hidden; border: 1px solid var(--bd-line); border-radius: var(--bd-radius-card); list-style: none; font-size: 0.875rem; }
+.bd-prose .bd-oa-list li { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; margin: 0; padding: 0.5625rem 0.875rem 0.5625rem 0.625rem; color: var(--bd-muted); }
+.bd-prose .bd-oa-list li + li { border-top: 1px solid var(--bd-line); }
+.bd-prose .bd-oa-list li:hover { background: var(--bd-raised); }
 .bd-prose .bd-oa-list a { color: var(--bd-ink); font-weight: 500; text-decoration: none; }
 .bd-prose .bd-oa-list a::after { content: ""; position: absolute; inset: 0; }
-.bd-prose .bd-oa-list code { padding: 0; background: none; font-size: 0.8125rem; }
-.bd-prose .bd-oa-list code:first-child { flex: none; min-width: 3.5rem; }
-
-/* The panel that sends a request. It needs the script, so it is there only with it */
-.bd-oa-try { display: none; margin: 0 0 1.5rem; border-radius: var(--bd-radius-card); background: var(--bd-raised); }
-.bd-oa-js .bd-oa-try { display: block; }
-@media (scripting: enabled) { .bd-oa-try { display: block; } }
-.bd-oa-try > summary { display: flex; align-items: center; gap: 0.5rem; width: fit-content; min-height: 2.25rem; padding: 0 0.875rem 0 0.75rem; border-radius: var(--bd-radius-card); font-size: 0.8125rem; font-weight: 500; list-style: none; cursor: pointer; }
-.bd-oa-try > summary::-webkit-details-marker { display: none; }
-.bd-oa-try:not([open]) { width: fit-content; }
-.bd-oa-try:not([open]) > summary:hover { background: var(--bd-active); }
-.bd-oa-try form { display: grid; gap: 0.5rem; padding: 0.25rem 0.875rem 0.875rem; }
-.bd-oa-way { display: grid; gap: 0.5rem; }
-.bd-oa-way[hidden] { display: none; }
-.bd-oa-field { display: grid; grid-template-columns: 9rem minmax(0, 1fr); align-items: center; gap: 0.25rem 1rem; }
-.bd-oa-field label { font-size: 0.8125rem; line-height: 1.4; overflow-wrap: anywhere; }
-.bd-oa-field label > span { color: var(--bd-muted); }
-.bd-oa-field :is(input, select, textarea) { width: 100%; min-width: 0; height: 2rem; padding: 0 0.625rem; border: 1px solid var(--bd-line-strong); border-radius: var(--bd-radius-control); background: var(--bd-inset); color: var(--bd-ink); font: 400 0.8125rem/1.5 var(--bd-font-mono); }
-.bd-oa-field textarea { height: auto; padding: 0.5rem 0.625rem; resize: vertical; }
-.bd-oa-field input[type="file"] { height: auto; padding: 0.25rem; font-family: var(--bd-font-sans); }
-.bd-oa-field input::file-selector-button { height: 1.5rem; margin-right: 0.625rem; padding: 0 0.625rem; border: 0; border-radius: var(--bd-radius-chip); background: var(--bd-active); color: var(--bd-ink); font: inherit; cursor: pointer; }
-.bd-oa-field ::placeholder { color: var(--bd-faint); opacity: 1; }
-.bd-oa-field [aria-invalid="true"] { border-color: var(--bd-danger); }
-.bd-oa-wide { grid-template-columns: minmax(0, 1fr); }
-.bd-oa-send { display: flex; align-items: center; gap: 0.5rem 0.875rem; margin-top: 0.25rem; }
-.bd-oa-send button { flex: none; height: 2rem; padding: 0 0.875rem; border: 0; border-radius: 999px; background: var(--bd-accent-fill); color: var(--bd-accent-ink); font: 500 0.8125rem/1 var(--bd-font-sans); cursor: pointer; }
-.bd-oa-send button:hover { background: color-mix(in srgb, var(--bd-accent-fill) 88%, var(--bd-ink)); }
-.bd-prose .bd-oa-send p { margin: 0; color: var(--bd-muted); font-size: 0.8125rem; line-height: 1.45; }
-.bd-oa-result:empty { display: none; }
-.bd-oa-result { min-width: 0; font-size: 0.875rem; }
-.bd-prose .bd-oa-result > * { margin: 0.25rem 0 0; }
-.bd-oa-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.625rem; color: var(--bd-muted); font-size: 0.8125rem; }
-.bd-oa-status strong { color: var(--bd-ink); font-weight: 500; }
-.bd-oa-status .bd-oa-good { color: var(--bd-tip); }
-.bd-prose .bd-oa-result pre { max-height: 26rem; margin-top: 0.5rem; padding: 0.625rem 0.75rem; overflow: auto; border: 1px solid var(--bd-line); border-radius: var(--bd-radius-control); background: var(--bd-inset); font: 400 0.8125rem/1.6 var(--bd-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; }
-.bd-oa-result details > summary { display: list-item; width: fit-content; list-style: disclosure-closed inside; color: var(--bd-muted); font-size: 0.8125rem; cursor: pointer; }
-.bd-oa-result details[open] > summary { list-style-type: disclosure-open; }
+.bd-prose .bd-oa-list code { padding: 0; background: none; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.bd-prose .bd-oa-list code.bd-oa-method { box-sizing: border-box; min-width: 4.125rem; padding: 0 0.4375rem; background: color-mix(in srgb, var(--bd-oa-tone, var(--bd-muted)) 13%, transparent); font-size: 0.75rem; text-align: center; }
 
 @media (max-width: 640px) {
-  .bd-oa-request { flex-wrap: wrap; padding: 0.625rem 0.375rem 0.625rem 0.875rem; }
+  .bd-oa-request { flex-wrap: wrap; padding: 0.4375rem 0.4375rem 0.4375rem 0.625rem; }
   .bd-prose .bd-oa-request > code { flex-basis: 60%; }
-  .bd-oa-copy { width: 2.5rem; height: 2.5rem; margin-block: -0.375rem; }
-  .bd-oa-row > summary, .bd-prose .bd-oa-list li { min-height: 2.5rem; }
+  .bd-oa-copy { width: 2.5rem; height: 2.5rem; margin-block: -0.25rem; }
+  .bd-oa-play { flex: 1 0 100%; justify-content: center; height: 2.5rem; margin-inline-start: -0.1875rem; font-size: 0.875rem; }
+  .bd-oa-row > summary, .bd-prose .bd-oa-list li { min-height: 2.75rem; }
   .bd-oa-open { padding-inline: 0.5rem; }
   .bd-oa-open .bd-oa-open { padding-inline: 0.375rem; }
   .bd-prose .bd-oa-choices { grid-template-columns: minmax(0, 1fr); }
   .bd-oa-side pre { max-height: 15rem; }
-  .bd-oa-facts > div { grid-template-columns: minmax(0, 1fr); }
+  .bd-oa-example > p { line-height: 2.5rem !important; }
   .bd-prose .bd-oa-list a { flex: 1 1 60%; }
   .bd-prose .bd-oa-list code:last-of-type { flex-basis: 100%; }
-  .bd-oa-field { grid-template-columns: minmax(0, 1fr); }
-  .bd-oa-field :is(input, select, textarea) { min-height: 2.5rem; font-size: 1rem; }
-  .bd-oa-try > summary, .bd-oa-send button { min-height: 2.5rem; }
-  .bd-oa-result details > summary { padding-block: 0.625rem; }
+  .bd-oa-filter { width: 8rem; height: 2.5rem; font-size: 1rem; }
   .bd-oa-form > summary { min-height: 2.5rem; margin-bottom: 0; padding-block: 0.625rem; }
 }
 @media (prefers-reduced-motion: reduce) { .bd-oa-row > summary::after, .bd-oa-form > summary::after { transition: none; } }
 @media print {
-  .bd-oa-try, .bd-oa-copy { display: none !important; }
+  .bd-oa-play, .bd-oa-copy, .bd-oa-filter { display: none !important; }
   .bd-oa-rows { overflow: visible; }
   .bd-oa-side pre { max-height: none; }
 }
+
+/* The playground: a window with the request on one side, its code and the answer on the other */
+html:has(.bd-oa-panel[open]) { overflow: hidden; }
+.bd-oa-panel { width: min(76rem, calc(100vw - 3rem)); max-width: none; height: min(50rem, calc(100dvh - 3rem)); max-height: none; margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--bd-line-strong); border-radius: var(--bd-radius-window); background: var(--bd-panel); color: var(--bd-ink); box-shadow: var(--bd-float); font-size: 0.875rem; line-height: 1.5; }
+.bd-oa-panel[open] { display: flex; flex-direction: column; }
+.bd-oa-panel::backdrop { background: var(--bd-scrim); }
+.bd-oa-panel [hidden] { display: none !important; }
+.bd-oa-panel :is(h2, h3, p, dl, dd, pre) { margin: 0; }
+.bd-oa-panel-head { display: flex; flex: none; align-items: center; gap: 1rem; height: 3rem; padding-inline: 1.125rem 0.625rem; }
+.bd-oa-panel-head h2 { flex: 1; min-width: 0; overflow: hidden; font-size: 0.9375rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.bd-oa-panel form { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.bd-oa-to { display: flex; flex: none; align-items: center; gap: 0.5rem; margin-inline: 1.125rem; padding: 0.3125rem 0.3125rem 0.3125rem 0.625rem; border: 1px solid var(--bd-line-strong); border-radius: var(--bd-radius-card); background: var(--bd-inset); }
+.bd-oa-to:focus-within { border-color: var(--bd-muted); }
+.bd-oa-to > code { flex: 1 1 0; min-width: 0; overflow-x: auto; font: 400 0.8125rem/2rem var(--bd-font-mono); white-space: nowrap; scrollbar-width: none; }
+.bd-oa-panel .bd-oa-server { flex: 0 1 auto; width: auto; max-width: 45%; height: 2rem; padding: 0; field-sizing: content; border: 0; background: none; color: var(--bd-muted); font: 400 0.8125rem/1.5 var(--bd-font-mono); }
+.bd-oa-panel .bd-oa-server:focus { color: var(--bd-ink); outline: none; }
+.bd-oa-send { flex: none; min-width: 4.25rem; height: 2rem; padding: 0 1rem; border: 0; border-radius: var(--bd-radius-control); background: var(--bd-accent-fill); color: var(--bd-accent-ink); font: 500 0.8125rem/1 var(--bd-font-sans); cursor: pointer; }
+.bd-oa-send:hover { background: color-mix(in srgb, var(--bd-accent-fill) 88%, var(--bd-ink)); }
+.bd-oa-panel .bd-oa-wrong { flex: none; margin: 0.625rem 1.125rem 0; color: var(--bd-danger); font-size: 0.8125rem; }
+.bd-oa-halves { display: grid; flex: 1; grid-template: "left code" minmax(0, 1fr) "left answer" minmax(0, 1.15fr) / minmax(0, 1fr) minmax(0, 1.05fr); min-height: 0; margin-top: 0.875rem; border-top: 1px solid var(--bd-line); }
+.bd-oa-halves:not(:has(> .bd-oa-made)) { grid-template: "left answer" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.05fr); }
+.bd-oa-left { grid-area: left; padding: 1.125rem; overflow-y: auto; overscroll-behavior: contain; border-inline-end: 1px solid var(--bd-line); scrollbar-width: thin; scrollbar-color: var(--bd-active) transparent; }
+.bd-oa-made { grid-area: code; }
+.bd-oa-answer { grid-area: answer; }
+.bd-oa-made + .bd-oa-answer { border-top: 1px solid var(--bd-line); }
+.bd-oa-turns { display: none; }
+.bd-oa-panel .bd-oa-hint { margin-top: 0.75rem; color: var(--bd-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.bd-oa-panel .bd-oa-hint + .bd-oa-hint { margin-top: 0.375rem; }
+.bd-oa-panel .bd-oa-hint code { font-family: var(--bd-font-mono); font-size: 0.75rem; }
+.bd-oa-panel .bd-oa-hint a { color: inherit; text-underline-offset: 0.2em; }
+
+/* What there is to fill in */
+.bd-oa-part { margin-bottom: 1.5rem; }
+.bd-oa-part-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; min-height: 1.875rem; margin-bottom: 0.625rem; }
+.bd-oa-part-head h3, .bd-oa-view-head h3 { font-size: 0.8125rem; font-weight: 600; }
+.bd-oa-part-head > h3 + * { margin-inline-end: auto; }
+.bd-oa-part-head > h3 + .bd-oa-pick { margin-inline: auto 0; }
+.bd-oa-stack { display: grid; gap: 0.875rem; }
+.bd-oa-field { min-width: 0; }
+.bd-oa-field-head { display: flex; align-items: center; gap: 0.5rem; min-height: 1.5rem; margin-bottom: 0.25rem; }
+.bd-oa-absent > .bd-oa-field-head { margin: 0; }
+.bd-oa-absent .bd-oa-name { color: var(--bd-muted); }
+.bd-oa-field-head .bd-oa-kind { flex: 1; }
+.bd-oa-star { margin-inline-start: 0.125rem; color: var(--bd-warning); }
+.bd-oa-panel :is(input, textarea, select) { min-width: 0; color: var(--bd-ink); font: 400 0.8125rem/1.5 var(--bd-font-mono); }
+.bd-oa-field > :is(input, textarea, select), .bd-oa-forms > :is(input, textarea, select), .bd-oa-new > input, .bd-oa-whole { display: block; box-sizing: border-box; width: 100%; height: 2rem; padding: 0 0.625rem; border: 1px solid var(--bd-line-strong); border-radius: var(--bd-radius-control); background: var(--bd-inset); }
+.bd-oa-panel :is(.bd-oa-field, .bd-oa-forms, .bd-oa-stack) > textarea { height: auto; min-height: 2rem; padding: 0.375rem 0.625rem; resize: vertical; white-space: pre; }
+.bd-oa-field > input[type="file"] { height: auto; padding: 0.25rem; font-family: var(--bd-font-sans); }
+.bd-oa-panel input::file-selector-button { height: 1.5rem; margin-right: 0.625rem; padding: 0 0.625rem; border: 0; border-radius: var(--bd-radius-chip); background: var(--bd-active); color: var(--bd-ink); font: inherit; cursor: pointer; }
+.bd-oa-panel ::placeholder { color: var(--bd-faint); opacity: 1; }
+.bd-oa-panel [aria-invalid="true"] { border-color: var(--bd-danger); }
+.bd-oa-nest { display: grid; gap: 0.75rem; padding: 0.125rem 0 0.125rem 0.875rem; border-inline-start: 1px solid var(--bd-line-strong); }
+.bd-oa-stack > .bd-oa-nest { padding: 0; border: 0; }
+.bd-oa-forms { display: grid; gap: 0.625rem; justify-items: start; }
+.bd-oa-forms > :not(.bd-oa-pick) { width: 100%; }
+.bd-oa-new { display: flex; gap: 0.375rem; }
+.bd-oa-drop { display: grid; flex: none; place-items: center; width: 1.625rem; height: 1.625rem; padding: 0; border: 0; border-radius: var(--bd-radius-control); background: none; color: var(--bd-muted); cursor: pointer; }
+.bd-oa-panel-head .bd-oa-drop { width: 2rem; height: 2rem; }
+.bd-oa-drop:hover { background: var(--bd-active); color: var(--bd-ink); }
+.bd-oa-drop .bd-icon { width: 0.875rem; height: 0.875rem; }
+.bd-oa-add { display: inline-flex; flex: none; align-items: center; gap: 0.375rem; width: fit-content; height: 1.875rem; padding: 0 0.6875rem 0 0.5rem; border: 1px solid var(--bd-line); border-radius: var(--bd-radius-control); background: none; color: var(--bd-muted); font: 500 0.8125rem/1 var(--bd-font-sans); cursor: pointer; }
+.bd-oa-add:hover { background: var(--bd-raised); color: var(--bd-ink); }
+.bd-oa-new > .bd-oa-add { height: 2rem; }
+.bd-oa-add .bd-icon { width: 0.8125rem; height: 0.8125rem; }
+.bd-oa-pick { position: relative; display: inline-flex; flex: 0 1 auto; align-items: center; min-width: 0; }
+.bd-oa-pick::after { content: ""; position: absolute; inset-inline-end: 0.625rem; top: calc(50% - 0.25rem); width: 0.3125rem; height: 0.3125rem; border: solid var(--bd-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+.bd-oa-pick > select { width: auto; max-width: 15rem; height: 1.75rem; padding: 0 1.5rem 0 0.625rem; overflow: hidden; appearance: none; border: 0; border-radius: var(--bd-radius-control); background: var(--bd-raised); font: 500 0.8125rem/1.25 var(--bd-font-sans); text-overflow: ellipsis; cursor: pointer; }
+.bd-oa-pick > select:hover { background: var(--bd-active); }
+.bd-oa-pick.bd-oa-wide { display: flex; }
+.bd-oa-wide > select { flex: 1; max-width: none; height: 2rem; border: 1px solid var(--bd-line-strong); background: var(--bd-inset); font: 400 0.8125rem/1.5 var(--bd-font-mono); }
+.bd-oa-wide > select:hover { background: var(--bd-inset); }
+.bd-oa-pick option { background: var(--bd-panel); color: var(--bd-ink); }
+.bd-oa-to > .bd-oa-pick > select { background: none; color: var(--bd-muted); font: 400 0.8125rem/1.25 var(--bd-font-mono); }
+.bd-oa-switch { display: inline-flex; flex: none; padding: 0.125rem; border-radius: var(--bd-radius-control); background: var(--bd-raised); }
+.bd-oa-switch > button { height: 1.5rem; padding: 0 0.625rem; border: 0; border-radius: calc(var(--bd-radius-control) - 2px); background: none; color: var(--bd-muted); font: 500 0.75rem/1 var(--bd-font-sans); cursor: pointer; }
+.bd-oa-switch > button:hover { color: var(--bd-ink); }
+.bd-oa-switch > [aria-pressed="true"] { background: var(--bd-active); color: var(--bd-ink); }
+
+/* Its code, and what came back */
+.bd-oa-view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.bd-oa-view-head { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; min-height: 2.75rem; padding-inline: 1.125rem 0.625rem; }
+.bd-oa-view-head > h3 { margin-inline-end: auto; }
+.bd-oa-facts-line { display: flex; gap: 0.625rem; color: var(--bd-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.bd-oa-facts-line > strong { font-size: 0.8125rem; }
+.bd-oa-panel pre { box-sizing: border-box; padding: 0 1.125rem 1.125rem; color: var(--bd-ink); font: 400 0.8125rem/1.3125rem var(--bd-font-mono); font-variant-ligatures: none; tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bd-oa-made > pre { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--bd-active) transparent; white-space: pre; overflow-wrap: normal; }
+.bd-oa-result { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--bd-active) transparent; }
+.bd-oa-panel pre:focus-visible { outline-offset: -2px; border-radius: 4px; }
+.bd-oa-panel .bd-oa-result .bd-oa-hint { margin: 0; padding: 0 1.125rem 0.75rem; }
+.bd-oa-result img { display: block; max-width: calc(100% - 2.25rem); max-height: 22rem; margin: 0 1.125rem 0.75rem; border-radius: var(--bd-radius-control); }
+.bd-oa-answer[data-busy] .bd-oa-result::before { content: ""; display: block; width: 7rem; height: 2px; margin: 0.25rem 1.125rem; border-radius: 1px; background: linear-gradient(90deg, transparent, var(--bd-muted), transparent) 0 / 50% 100% no-repeat; animation: bd-oa-wait 1s linear infinite; }
+@keyframes bd-oa-wait { from { background-position: -100% 0; } to { background-position: 200% 0; } }
+.bd-oa-codes { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 1rem; padding: 0 1.125rem 1.125rem; font-size: 0.8125rem; }
+.bd-oa-codes > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.bd-oa-codes dd { color: var(--bd-muted); }
+
+@media (max-width: 800px) {
+  .bd-oa-panel { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .bd-oa-panel-head { height: 3.25rem; padding-inline: 1rem 0.5rem; }
+  .bd-oa-panel-head .bd-oa-drop, .bd-oa-drop { width: 2.5rem; height: 2.5rem; margin-block: -0.5rem; }
+  .bd-oa-to { flex-wrap: wrap; margin-inline: 1rem; padding: 0.4375rem 0.4375rem 0.4375rem 0.625rem; }
+  .bd-oa-to > code { flex: 1 0 60%; }
+  .bd-oa-panel .bd-oa-server { flex: 1 1 50%; max-width: none; }
+  .bd-oa-to > .bd-oa-pick { flex: 1 1 50%; }
+  .bd-oa-send { min-width: 5.5rem; height: 2.5rem; font-size: 0.875rem; }
+  .bd-oa-panel .bd-oa-wrong { margin-inline: 1rem; }
+  .bd-oa-turns { display: flex; flex: none; gap: 0.25rem; margin: 0.625rem 0.5rem 0; }
+  .bd-oa-turns > button { height: 2.5rem; padding: 0 0.75rem; border: 0; border-radius: var(--bd-radius-control); background: none; color: var(--bd-muted); font: 500 0.875rem/1 var(--bd-font-sans); }
+  .bd-oa-turns > [aria-pressed="true"] { background: var(--bd-raised); color: var(--bd-ink); }
+  .bd-oa-halves, .bd-oa-halves:not(:has(> .bd-oa-made)) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); margin-top: 0.625rem; }
+  .bd-oa-left, .bd-oa-made, .bd-oa-answer { grid-area: 1 / 1; }
+  .bd-oa-left { padding: 1rem; border: 0; }
+  .bd-oa-made + .bd-oa-answer { border: 0; }
+  .bd-oa-halves:not([data-shown="request"]) > .bd-oa-left, .bd-oa-halves:not([data-shown="code"]) > .bd-oa-made, .bd-oa-halves:not([data-shown="answer"]) > .bd-oa-answer { display: none; }
+  /* Smaller, and a phone draws the page larger for as long as someone types */
+  .bd-oa-panel :is(input, textarea) { font-size: 1rem !important; }
+  .bd-oa-field > :is(input, select), .bd-oa-forms > :is(input, select), .bd-oa-new > input { height: 2.5rem; }
+  .bd-oa-add, .bd-oa-new > .bd-oa-add, .bd-oa-pick > select, .bd-oa-wide > select { height: 2.5rem; }
+  .bd-oa-pick > select { font-size: 1rem; }
+  .bd-oa-switch > button { height: 2.25rem; padding: 0 0.875rem; }
+}
+@media (prefers-reduced-motion: reduce) { .bd-oa-answer[data-busy] .bd-oa-result::before { animation: none; background: var(--bd-line-strong); } }
+@media print { .bd-oa-panel { display: none !important; } }
 "#
 
-/// Add it after the theme's `script`. It opens the rows an address points into, copies an address,
-/// and runs the panel that sends a request. It sends nothing until a reader presses Send, and keeps
-/// nothing anywhere.
+/// Served with the pages of an API: it opens the rows an address points into, copies, looks for a field by
+/// its name, and fetches the playground when a reader opens it.
 pub const SCRIPT: str = r#"
 /* bd-page */(function () {
   'use strict';
   var doc = document;
   // Again on `bd-page`, which says that the page is another one
-  function start() { doc.documentElement.classList.toggle('bd-oa-js', !!doc.querySelector('.bd-oa')); }
+  function start() { doc.documentElement.classList.toggle('bd-oa-js', !!doc.querySelector('.bd-oa, .bd-oa-copy')); }
   doc.addEventListener('bd-page', start);
   start();
+  function all(sel, el) { return Array.prototype.slice.call(el.querySelectorAll(sel)); }
 
   function reveal() {
     var id = '';
@@ -200,215 +312,53 @@ pub const SCRIPT: str = r#"
   window.addEventListener('hashchange', reveal);
   reveal();
 
+  // The playground is a script of its own, for the readers who open it
+  var coming = null;
+  function playground() {
+    if (window.bloodyPlay) return Promise.resolve();
+    var file = (window.bloodyMore || { parts: [] }).parts.filter(function (part) { return part[0].indexOf('/bloody-playground.js') > 0; })[0];
+    return coming = coming || new Promise(function (done, fail) {
+      var one = doc.createElement('script');
+      one.onload = done;
+      one.onerror = function (e) { coming = null; one.remove(); fail(e); };
+      one.src = file ? file[0] : '';
+      doc.body.append(one);
+    });
+  }
+  doc.addEventListener('pointerover', function (e) { if (e.target.closest && e.target.closest('.bd-oa-play')) playground().catch(function () {}); });
+
   doc.addEventListener('click', function (e) {
-    var copy = e.target.closest && e.target.closest('.bd-oa-copy');
-    if (copy) {
-      var text = copy.dataset.copy;
-      if (text.charAt(0) === '/') text = location.origin + text;
-      navigator.clipboard.writeText(text).then(function () {
-        copy.dataset.done = '';
-        setTimeout(function () { delete copy.dataset.done; }, 1500);
-      }, function () {});
+    var play = e.target.closest && e.target.closest('.bd-oa-play');
+    if (play) {
+      play.dataset.busy = '';
+      playground().then(function () { window.bloodyPlay.open(play); }).catch(function (e) { console.error(e); }).then(function () { delete play.dataset.busy; });
       return;
     }
-    var button = e.target.closest && e.target.closest('.bd-oa-send button');
-    if (button) press(button);
+    var copy = e.target.closest && e.target.closest('.bd-oa-copy[data-copy]');
+    if (!copy) return;
+    var text = copy.dataset.copy;
+    if (text.charAt(0) === '/') text = location.origin + text;
+    navigator.clipboard.writeText(text).then(function () {
+      copy.dataset.done = '';
+      setTimeout(function () { delete copy.dataset.done; }, 1500);
+    }, function () {});
   });
-  doc.addEventListener('submit', function (e) { if (e.target.closest('.bd-oa-try')) e.preventDefault(); });
-  doc.addEventListener('change', function (e) {
-    if (!e.target.matches('.bd-oa-try [data-way]')) return;
-    all('[data-keys]', e.target.form).forEach(function (box) { box.hidden = box.dataset.keys !== e.target.value; });
+
+  // A row stays when its name has the words, or that of a row inside it or around it
+  doc.addEventListener('input', function (e) {
+    if (!e.target.matches('.bd-oa-filter')) return;
+    var find = e.target.value.trim().toLowerCase(), rows = all('.bd-oa-row', e.target.closest('.bd-oa-form'));
+    rows.forEach(function (row) { row.hidden = !!find; if (row.found) { row.open = false; row.found = false; } });
+    rows.forEach(function (row) {
+      var name = row.querySelector('.bd-oa-name');
+      if (!find || !name || name.textContent.toLowerCase().indexOf(find) < 0) return;
+      row.hidden = false;
+      all('.bd-oa-row', row).forEach(function (one) { one.hidden = false; });
+      for (var up = row.parentElement.closest('.bd-oa-row'); up; up = up.parentElement.closest('.bd-oa-row')) {
+        up.hidden = false;
+        if (up.localName === 'details' && !up.open) { up.open = true; up.found = true; }
+      }
+    });
   });
-  doc.addEventListener('input', function (e) { if (e.target.closest('.bd-oa-try')) e.target.removeAttribute('aria-invalid'); });
-
-  function all(sel, el) { return Array.prototype.slice.call(el.querySelectorAll(sel)); }
-  function make(tag, text, name) {
-    var el = doc.createElement(tag);
-    if (text) el.textContent = text;
-    if (name) el.className = name;
-    return el;
-  }
-  // The words of the page's language, with what they are about
-  function say(form, name, one, two) {
-    if (!form.words) form.words = JSON.parse(form.dataset.words);
-    return form.words[name].split('{1}').join(one).split('{2}').join(two);
-  }
-  // A line, with code between backticks
-  function line(text, name) {
-    var el = make('p', '', name);
-    text.split('`').forEach(function (part, i) { el.append(i % 2 ? make('code', part) : part); });
-    return el;
-  }
-  function Wrong(field, name, one, two) { this.field = field; this.message = say(field.form, name, one, two); }
-
-  // What a field holds, as the pairs that say it
-  function pairs(field) {
-    var name = field.dataset.name, kind = field.dataset.kind, list = field.dataset.list, text = field.value;
-    if (kind === 'list') {
-      var parts = text.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-      return list === 'each' || list === 'deep' ? parts.map(function (s) { return [name, s]; }) : [[name, parts.join(list.length > 1 ? ',' : list)]];
-    }
-    if (kind === 'json') {
-      var value;
-      try { value = JSON.parse(text); } catch (e) { throw new Wrong(field, 'not_json', name, e.message); }
-      if (field.dataset.place === 'body' || value === null || typeof value !== 'object') return [[name, text]];
-      var keys = Object.keys(value), said = function (v) { return typeof v === 'object' ? JSON.stringify(v) : String(v); };
-      if (list === 'deep') return keys.map(function (k) { return [name + '[' + k + ']', said(value[k])]; });
-      if (list === 'each') return keys.map(function (k) { return [k, said(value[k])]; });
-      return [[name, keys.map(function (k) { return k + ',' + said(value[k]); }).join(',')]];
-    }
-    return [[name, text]];
-  }
-
-  function base64(text) {
-    var bytes = new TextEncoder().encode(text), out = '';
-    bytes.forEach(function (b) { out += String.fromCharCode(b); });
-    return btoa(out);
-  }
-
-  // The request the form describes
-  function read(form) {
-    var path = form.dataset.path, media = form.dataset.media, query = [], headers = new Headers(), fields = [], file = null;
-    all('[data-place]', form).forEach(function (field) {
-      var name = field.dataset.name, place = field.dataset.place;
-      if (field.type === 'file') {
-        if (field.required && !field.files.length) throw new Wrong(field, 'choose_file', name);
-        if (place === 'file') file = field.files[0] || null;
-        else Array.prototype.forEach.call(field.files, function (f) { fields.push([name, f]); });
-        return;
-      }
-      if (!field.value.trim()) {
-        if (field.required) throw new Wrong(field, 'fill_in', name);
-        return;
-      }
-      if (field.dataset.kind === 'number' && isNaN(Number(field.value))) throw new Wrong(field, 'not_a_number', name);
-      var got = pairs(field);
-      if (place === 'query') query = query.concat(got);
-      else if (place === 'body') fields = fields.concat(got);
-      else {
-        var one = got.map(function (p) { return p[1]; }).join(',');
-        if (place === 'path') {
-          one = encodeURIComponent(one).replace(/%2C/g, ',');
-          if (field.dataset.list === 'label') one = '.' + one;
-          if (field.dataset.list === 'matrix') one = ';' + name + '=' + one;
-          path = path.split('{' + name + '}').join(one);
-        } else {
-          try { headers.set(name, one); } catch (e) { throw new Wrong(field, 'not_a_header', name); }
-        }
-      }
-    });
-    all('[data-key]', form).forEach(function (field) {
-      if (field.closest('[hidden]') || (!field.value && field.dataset.key !== 'basic')) return;
-      var where = field.dataset.key;
-      try {
-        if (where === 'bearer') headers.set('Authorization', 'Bearer ' + field.value.trim());
-        if (where === 'header') headers.set(field.dataset.field, field.value.trim());
-        if (where === 'query') query.push([field.dataset.field, field.value.trim()]);
-        if (where === 'basic' && !field.dataset.part) {
-          var user = form.querySelector('[data-keys]:not([hidden]) [data-part="user"]');
-          if (user.value || field.value) headers.set('Authorization', 'Basic ' + base64(user.value + ':' + field.value));
-        }
-      } catch (e) { throw new Wrong(field, 'not_a_header', field.labels[0].textContent); }
-    });
-
-    var body;
-    if (media) {
-      var text = form.querySelector('[data-body]'), bare = media.split(';')[0].trim().toLowerCase();
-      if (text) {
-        if (text.value.trim()) {
-          if (/[\/+]json$/.test(bare)) try { JSON.parse(text.value); } catch (e) { throw new Wrong(text, 'not_json', say(form, 'body'), e.message); }
-          body = text.value;
-        }
-      } else if (bare === 'multipart/form-data') {
-        body = new FormData();
-        fields.forEach(function (p) { body.append(p[0], p[1]); });
-      } else if (bare === 'application/x-www-form-urlencoded') {
-        body = new URLSearchParams(fields);
-      } else if (file) body = file;
-      // The browser writes the type of a form with files itself, since only it knows what divides them
-      if (body !== undefined && bare !== 'multipart/form-data') headers.set('Content-Type', media === '*/*' ? 'application/json' : media);
-    }
-
-    var server = form.querySelector('[data-server]'), url;
-    try { url = new URL(server.value.trim().replace(/\/+$/, '') + path, location.origin); } catch (e) { throw new Wrong(server, 'not_an_address', server.value); }
-    if (!/^https?:$/.test(url.protocol)) throw new Wrong(server, 'not_an_address', server.value);
-    query.forEach(function (p) { url.searchParams.append(p[0], p[1]); });
-    return { url: url, init: { method: form.dataset.method, headers: headers, body: body, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' } };
-  }
-
-  // Why there is no answer. The browser does not tell a page, so this says what it can be
-  function reasons(form, url, late) {
-    var here = location.origin, local = /^(localhost|127\.|\[::1\])/.test(url.hostname);
-    if (late) return [say(form, 'too_late')];
-    if (location.protocol === 'https:' && url.protocol === 'http:' && !local) return [say(form, 'not_secure')];
-    if (url.origin === here) return [say(form, 'site_down')];
-    return [say(form, 'no_answer'), say(form, 'cors', url.host, here), say(form, 'other_reasons')];
-  }
-
-  function size(n) { return n < 1000 ? n + ' bytes' : n < 1e6 ? (n / 1000).toFixed(1) + ' kB' : (n / 1e6).toFixed(1) + ' MB'; }
-
-  function show(form, result, response, blob, took) {
-    var status = make('p', '', 'bd-oa-status');
-    var code = make('strong', response.status + (response.statusText ? ' ' + response.statusText : ''));
-    if (response.ok) code.className = 'bd-oa-good';
-    status.append(code, make('span', Math.round(took) + ' ms'), make('span', size(blob.size)));
-    result.append(status);
-
-    var type = (response.headers.get('content-type') || '').toLowerCase();
-    var headers = Array.from(response.headers).map(function (h) { return h[0] + ': ' + h[1]; });
-    if (headers.length) {
-      var box = make('details');
-      box.append(make('summary', say(form, 'headers')), make('pre', headers.join('\n')));
-      result.append(box);
-    }
-    if (!blob.size) { result.append(line(say(form, 'no_body'), 'bd-oa-hint')); return; }
-    if (/json|text|xml|javascript|yaml|csv|urlencoded/.test(type) || !type) {
-      return blob.text().then(function (text) {
-        if (/json/.test(type)) try { text = JSON.stringify(JSON.parse(text), null, 2); } catch (e) { /* shown as it came */ }
-        var pre = make('pre', text.length > 100000 ? text.slice(0, 100000) : text);
-        pre.tabIndex = 0;
-        pre.setAttribute('aria-label', say(form, 'answer_body'));
-        result.append(pre);
-        if (text.length > 100000) result.append(line(say(form, 'cut_short'), 'bd-oa-hint'));
-      });
-    }
-    var link = make('a', say(form, 'save_file'));
-    link.href = URL.createObjectURL(blob);
-    link.download = 'answer';
-    var note = line(say(form, 'is_file', type) + ' ', 'bd-oa-hint');
-    note.append(link);
-    result.append(note);
-  }
-
-  function press(button) {
-    var form = button.closest('form'), result = form.querySelector('.bd-oa-result');
-    if (button.stop) { button.stop.abort(); return; }
-    all('[aria-invalid]', form).forEach(function (f) { f.removeAttribute('aria-invalid'); });
-    result.textContent = '';
-    var asked;
-    try { asked = read(form); } catch (e) {
-      if (!(e instanceof Wrong)) throw e;
-      e.field.setAttribute('aria-invalid', 'true');
-      e.field.focus();
-      result.append(line(e.message));
-      return;
-    }
-    var stop = new AbortController(), late = false, began = performance.now(), took = 0;
-    var timer = setTimeout(function () { late = true; stop.abort(); }, 30000);
-    asked.init.signal = stop.signal;
-    button.stop = stop;
-    button.textContent = say(form, 'stop');
-    fetch(asked.url.href, asked.init).then(function (response) {
-      took = performance.now() - began;
-      return response.blob().then(function (blob) { return show(form, result, response, blob, took); });
-    }).catch(function () {
-      if (stop.signal.aborted && !late) { result.append(line(say(form, 'stopped'))); return; }
-      reasons(form, asked.url, late).forEach(function (text) { result.append(line(text)); });
-    }).then(function () {
-      clearTimeout(timer);
-      button.stop = null;
-      button.textContent = say(form, 'send');
-    });
-  }
 })();/* bd-page ends */
 "#

@@ -33,13 +33,17 @@ pub struct Labels {
     // ---- Beside an operation
 
     /// Over the request as code.
-    pub example_request: str = "Example request"
+    pub example_request: str = "Request"
     /// Over the bodies, when the file shows several.
-    pub example_bodies: str = "Example bodies"
+    pub example_bodies: str = "Bodies"
     /// Over the examples of the answers.
-    pub example_response: str = "Example response"
+    pub example_response: str = "Response"
     /// Names the button beside an operation's path, for screen readers.
     pub copy_address: str = "Copy the address"
+    /// In the field that looks for a field of a body or an answer by its name.
+    pub filter: str = "Filter fields"
+    /// Names the button that copies a body or an answer as types, for screen readers.
+    pub copy_types: str = "Copy as TypeScript"
     /// The name of a body that has none, and of the field for it in the panel.
     pub body: str = "Body"
 
@@ -198,14 +202,14 @@ pub struct Labels {
     /// The answer called `default`, when the file does not describe it.
     pub other_answer: str = "Any other answer"
 
-    /// The words of the panel that sends a request.
+    /// The words of the playground, the window that sends a request.
     pub panel: PanelLabels = PanelLabels {}
 }
 
-/// The words of the panel that sends a request: `Labels { panel: PanelLabels { send: "Senden" } }`.
+/// The words of the playground, the window that sends a request: `Labels { panel: PanelLabels { send: "Senden" } }`.
 @derive(std.Json)
 pub struct PanelLabels {
-    /// On the button that opens the panel.
+    /// On the button that opens the window.
     pub try_it: str = "Try it"
     /// In the empty field for a server's address.
     pub this_site: str = "This site"
@@ -217,20 +221,42 @@ pub struct PanelLabels {
     pub not_sent: str = "Not sent"
     /// The empty choice of a field that has to be filled in.
     pub choose: str = "Choose one"
-    /// In an empty field that takes a list.
-    pub list_hint: str = "Values with commas between them"
-    /// In an empty field that takes an object.
-    pub object_hint: str = "An object as JSON"
-    /// In place of the field for a cookie, with its name.
+    /// The part of the window with the code of the request, on a phone.
+    pub code: str = "Code"
+    /// Names the choice of a language, for screen readers.
+    pub language: str = "Language"
+    /// Names the button that copies code or an answer, for screen readers.
+    pub copy: str = "Copy"
+    /// Names the button that closes the window, for screen readers.
+    pub close: str = "Close"
+    /// Shows the body as fields.
+    pub as_form: str = "Form"
+    /// Shows the body as text.
+    pub as_json: str = "JSON"
+    /// Names the button that puts a field into the request, for screen readers.
+    pub add: str = "Add {1}"
+    /// Names the button that takes a field out of it, for screen readers.
+    pub remove: str = "Remove {1}"
+    /// On the button under a list.
+    pub add_item: str = "Add an item"
+    /// On the button under an object with names of any kind.
+    pub add_entry: str = "Add"
+    /// In the field for such a name.
+    pub entry_name: str = "Name"
+    /// Under the field for a cookie, with its name.
     pub no_cookies: str = "A page cannot set the cookie {1}, so requests from here go without it."
     /// In place of the field for a certificate.
     pub no_certificate: str = "This way in needs a certificate, which a page cannot send."
     /// On the button that sends the request.
     pub send: str = "Send"
-    /// In place of `send` until the answer is there.
+    /// On that button until the answer is there.
     pub stop: str = "Stop"
-    /// Beside that button.
-    pub sends_for_real: str = "Your browser sends this for real. What you type stays on this page."
+    /// Under the fields.
+    pub sends_for_real: str = "Your browser sends this for real. What you type is kept nowhere but in this tab."
+    /// Under the fields when there is a `proxy`, with its host.
+    pub through: str = "It goes through {1}."
+    /// In place of an answer before there is one, when the file does not say what it can be.
+    pub before: str = "The answer appears here."
     /// When a field that is needed is empty, with its name.
     pub fill_in: str = "Fill in {1} first."
     /// When a file that is needed is missing, with its field.
@@ -305,12 +331,20 @@ priv fn script_labels(all: Labels) -> str {
     let l = all.panel
     let out = std.bytes.Bytes.with_capacity(2048)
     let words = [
-        ("send", l.send.clone()), ("stop", l.stop.clone()), ("fill_in", l.fill_in.clone()), ("choose_file", l.choose_file.clone()),
-        ("not_a_number", l.not_a_number.clone()), ("not_json", l.not_json.clone()), ("not_a_header", l.not_a_header.clone()),
-        ("not_an_address", l.not_an_address.clone()), ("no_body", l.no_body.clone()), ("answer_body", l.answer_body.clone()),
-        ("cut_short", l.cut_short.clone()), ("is_file", l.is_file.clone()), ("save_file", l.save_file.clone()), ("stopped", l.stopped.clone()),
-        ("too_late", l.too_late.clone()), ("not_secure", l.not_secure.clone()), ("site_down", l.site_down.clone()), ("no_answer", l.no_answer.clone()),
-        ("cors", l.cors.clone()), ("other_reasons", l.other_reasons.clone()), ("headers", all.headers.clone()), ("body", all.body.clone()),
+        ("this_site", l.this_site.clone()), ("user_name", l.user_name.clone()), ("password", l.password.clone()), ("not_sent", l.not_sent.clone()),
+        ("choose", l.choose.clone()), ("code", l.code.clone()), ("language", l.language.clone()), ("copy", l.copy.clone()),
+        ("close", l.close.clone()), ("as_form", l.as_form.clone()), ("as_json", l.as_json.clone()), ("add", l.add.clone()),
+        ("remove", l.remove.clone()), ("add_item", l.add_item.clone()), ("add_entry", l.add_entry.clone()), ("entry_name", l.entry_name.clone()),
+        ("no_cookies", l.no_cookies.clone()), ("no_certificate", l.no_certificate.clone()), ("send", l.send.clone()), ("stop", l.stop.clone()),
+        ("sends_for_real", l.sends_for_real.clone()), ("through", l.through.clone()), ("before", l.before.clone()), ("fill_in", l.fill_in.clone()),
+        ("choose_file", l.choose_file.clone()), ("not_a_number", l.not_a_number.clone()), ("not_json", l.not_json.clone()), ("not_a_header", l.not_a_header.clone()),
+        ("not_an_address", l.not_an_address.clone()), ("no_body", l.no_body.clone()), ("answer_body", l.answer_body.clone()), ("cut_short", l.cut_short.clone()),
+        ("is_file", l.is_file.clone()), ("save_file", l.save_file.clone()), ("stopped", l.stopped.clone()), ("too_late", l.too_late.clone()),
+        ("not_secure", l.not_secure.clone()), ("site_down", l.site_down.clone()), ("no_answer", l.no_answer.clone()), ("cors", l.cors.clone()),
+        ("other_reasons", l.other_reasons.clone()), ("request", all.example_request.clone()), ("response", all.example_response.clone()), ("body", all.body.clone()),
+        ("headers", all.headers.clone()), ("cookies", all.cookies.clone()), ("path_parameters", all.path_parameters.clone()), ("query_parameters", all.query_parameters.clone()),
+        ("request_body", all.request_body.clone()), ("authorization", all.authorization.clone()), ("required", all.required.clone()), ("server", all.server.clone()),
+        ("example", all.example.clone()), ("no_key", all.no_key.clone()), ("and", all.and.clone()),
     ]
     for i in 0..words.len {
         out.push_byte(if i == 0 { '{' } else { ',' })
