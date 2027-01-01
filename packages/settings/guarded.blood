@@ -15,8 +15,9 @@ pub fn make_guarded(files: Vec<bloody.File>, dress: fn(bloody.ui.Options) -> blo
             return made
         }
     }
-    let site = site_of(root, files)
+    let site = site_of(root, files, false)
     site.theme = bloody.ui.with(dress(safe_theme(theme_of(value_at(root, "theme")))))
+    if list_at(root, "openapi").len() > 0 { site.theme.page_scripts.push(bloody.openapi.page_script()) }
     // An address that is none is that of a site whose docs are at its top.
     let base = site.base_url
     if base.len() > 0 && (!base.starts_with("/") || base.starts_with("//") || base.contains("..") || !is_plain(base, "/._-")) { site.base_url = "" }

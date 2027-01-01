@@ -38,7 +38,7 @@ test "a mistake is said with its line and what is right" {
         (r#"{ "feedback": { "to": "discussion" } }"#, "bloody.json:1: `feedback` needs a `category` when `to` is `discussion`"),
         (r#"{ "feedback": { "to": "issue", "url": "/x" } }"#, "bloody.json:1: sets `url` in `feedback`, which is for `\"to\": \"post\"`"),
         (r#"{ "feedback": "issue" }"#, "bloody.json:1: `feedback` should be an object, not a text, with `to`, `label`, `category` and `url` in it"),
-        (r#"{ "openapi": 3 }"#, "bloody.json:1: `openapi` should be a text, which is its `file`, or an object with `file`, `folder`, `per`, `title`, `icon`, `root`, `playground`, `publish`, `samples`, `server`, `tags` and `labels` in it, not a number: put quotation marks around it, `\"3\"`"),
+        (r#"{ "openapi": 3 }"#, "bloody.json:1: `openapi` should be a text, which is its `file`, or an object with `file`, `folder`, `per`, `title`, `icon`, `root`, `playground`, `proxy`, `publish`, `samples`, `server`, `tags` and `labels` in it, not a number: put quotation marks around it, `\"3\"`"),
         (r#"{ "openapi": { "file": "a.yaml", "samples": ["perl"] } }"#, "bloody.json:1: `openapi.samples` is `perl`; it can be `curl`, `javascript`, `python`, `go` or `blood`"),
         (r#"{ "lang": "de", "locales": ["en", "de"] }"#, "bloody.json:1: sets `lang` beside `locales`; it is for a site in one language, and each of `locales` has a `code` and `labels` of its own"),
         (r#"{ "redirects": [{ "from": "/old" }] }"#, "bloody.json:1: `redirects` needs a `to`: `{ \"from\": \"/old\", \"to\": \"/docs/new\" }`"),

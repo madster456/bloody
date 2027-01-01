@@ -1,8 +1,9 @@
 /// Makes a `bloody.Site` of a settings file that has nothing wrong with it.
 namespace bloody.settings
 
-/// The site that `root` describes. `files` are the files it names, with their texts.
-priv fn site_of(root: Node, files: Vec<bloody.File>) -> bloody.Site {
+/// The site that `root` describes. `files` are the files it names, with their texts. One of people you do not
+/// know has no playground: it asks readers for keys, and would send them where those people say.
+priv fn site_of(root: Node, files: Vec<bloody.File>, known: bool = true) -> bloody.Site {
     let lang = text_at(root, "lang", "en")
     let site = bloody.Site {
         title: text_at(root, "title", "Docs"),
@@ -51,7 +52,9 @@ priv fn site_of(root: Node, files: Vec<bloody.File>) -> bloody.Site {
     }
     for one in list_at(root, "openapi") {
         let file = short_at(one, "file")
-        bloody.openapi.add_text(mut site, file, file_text(files, file), text_at(one, "folder", "api"), openapi_of(one))
+        let options = openapi_of(one)
+        if !known { options.playground = false }
+        bloody.openapi.add_text(mut site, file, file_text(files, file), text_at(one, "folder", "api"), options)
     }
     site
 }
@@ -253,7 +256,8 @@ priv fn openapi_of(node: Node) -> bloody.openapi.Options {
         title: text_at(node, "title"),
         icon: text_at(node, "icon", usual.icon),
         root: flag_at(node, "root", false),
-        playground: flag_at(node, "playground", false),
+        playground: flag_at(node, "playground", true),
+        proxy: text_at(node, "proxy"),
         publish: flag_at(node, "publish", true),
         samples: if value_at(node, "samples") is .Some(_) { texts_at(node, "samples") } else { usual.samples.clone() },
         server: text_at(node, "server"),
