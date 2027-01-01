@@ -63,6 +63,7 @@
       "icon": "globe",
       "root": true,
       "playground": true,
+      "proxy": "https://proxy.example.com/?url={url}",
       "samples": ["curl", "python"],
       "server": "https://api.example.com/v9",
       "tags": "reference",
