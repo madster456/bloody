@@ -2,7 +2,7 @@
 /// theme that puts them together.
 Package {
     name: "bloody.ui"
-    version: "0.3.3"
+    version: "0.3.4"
     deps: [
         Dep { name: "bloody", caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio] }
         Dep { name: "color", source: .Blood }

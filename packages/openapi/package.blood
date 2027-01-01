@@ -1,7 +1,7 @@
 /// `bloody.openapi`: pages about an HTTP API, made from its OpenAPI file when the site starts.
 Package {
     name: "bloody.openapi"
-    version: "0.3.3"
+    version: "0.3.4"
     deps: [
         Dep { name: "bloody", caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio] }
         Dep { name: "md", source: .Blood }

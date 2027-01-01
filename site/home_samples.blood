@@ -178,7 +178,7 @@ priv fn first_session() -> str {
 }
 /// `scripts/version.sh` writes each release into it.
 priv const INSTALL_SAYS: str = "
-bloody 0.3.3 is in /home/you/.local/bin"
+bloody 0.3.4 is in /home/you/.local/bin"
 priv const NEW_SITE_SAYS: str = r#"bloody: wrote a site to my-docs
 $ cd my-docs
 $ bloody dev

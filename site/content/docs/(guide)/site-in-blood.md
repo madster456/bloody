@@ -62,11 +62,11 @@ instead of `curl`: in older versions `curl` is another command.
 ### Start a site
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/madster456/bloody/v0.3.3/new.blood
+curl -fsSLO https://raw.githubusercontent.com/madster456/bloody/v0.3.4/new.blood
 blood new.blood my-docs
 ```
 
-The first line downloads one file of Blood code, [which you can read first](https://github.com/madster456/bloody/blob/v0.3.3/new.blood). The
+The first line downloads one file of Blood code, [which you can read first](https://github.com/madster456/bloody/blob/v0.3.4/new.blood). The
 second runs it: it writes a site to the new folder `my-docs`, then fetches Bloody's packages with Git. It writes nowhere else, and
 never to a folder that has something in it.
 
@@ -137,7 +137,7 @@ In the project's folder:
 
 ```sh
 curl -fsSL -o /tmp/new.blood \
-  https://raw.githubusercontent.com/madster456/bloody/v0.3.3/new.blood
+  https://raw.githubusercontent.com/madster456/bloody/v0.3.4/new.blood
 blood /tmp/new.blood docs
 ```
 
@@ -155,6 +155,6 @@ version of Blood, change `toolchain` too, and Blood offers to download that vers
 `--from` copies the packages out of a checkout of Bloody into `packages/`, and the site uses those:
 
 ```sh
-git clone --branch v0.3.3 https://github.com/madster456/bloody
+git clone --branch v0.3.4 https://github.com/madster456/bloody
 blood bloody/new.blood my-docs --from bloody
 ```

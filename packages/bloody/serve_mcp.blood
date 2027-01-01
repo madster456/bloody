@@ -22,7 +22,7 @@ priv const PAGE_MOST: u64 = 60_000
 priv const LIST_MOST: u64 = 300
 
 /// The release of Bloody, which clients are told. `scripts/version.sh` sets it.
-priv const VERSION: str = "0.3.3"
+priv const VERSION: str = "0.3.4"
 
 priv const JSON: str = "application/json; charset=utf-8"
 

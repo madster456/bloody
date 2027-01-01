@@ -5,6 +5,12 @@ its release until you move it to another one.
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.3.4 - 2027-01-01
+
+[All commits since 0.3.3](https://github.com/madster456/bloody/compare/v0.3.3...v0.3.4)
+
 ### Added
 
 - [Docs for any repository](https://bloodydocs.com/repos): search the repositories about Blood, or put `bloodydocs.com/` before the address

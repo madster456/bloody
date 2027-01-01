@@ -9,7 +9,7 @@
 namespace bloody.cli.starter
 
 /// The release of Bloody that a new site takes from Git.
-priv const RELEASE: str = "v0.3.3"
+priv const RELEASE: str = "v0.3.4"
 
 /// The release of Bloody that this program is of, such as `v0.1.0`.
 pub fn release() -> str { RELEASE.clone() }

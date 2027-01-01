@@ -2,6 +2,6 @@
 /// the program needs no network for them.
 Package {
     name: "bloody.templates"
-    version: "0.3.3"
+    version: "0.3.4"
     deps: [Dep { name: "bloody", caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio] }]
 }

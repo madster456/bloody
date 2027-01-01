@@ -2,13 +2,13 @@
 # Installs `bloody`, which makes a docs site from Markdown and a settings file.
 #
 #   curl -fsSL https://bloodydocs.com/install.sh | sh
-#   curl -fsSL https://bloodydocs.com/install.sh | sh -s -- --version 0.3.3 --to /usr/local/bin
+#   curl -fsSL https://bloodydocs.com/install.sh | sh -s -- --version 0.3.4 --to /usr/local/bin
 #
 # It downloads one release from GitHub, compares it with its checksum, and puts one file into
 # ~/.local/bin, or into the folder after --to. It asks for no password and changes nothing else.
 set -eu
 
-version=0.3.3
+version=0.3.4
 to="${HOME:-}/.local/bin"
 # Where the releases are. The tests of this script have theirs somewhere else.
 from="${BLOODY_RELEASES:-https://github.com/madster456/bloody/releases/download}"

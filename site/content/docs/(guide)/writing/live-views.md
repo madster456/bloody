@@ -102,7 +102,7 @@ Views are compiled to WebAssembly by a script, apart from the site itself. The s
 project it is run in. With a checkout beside yours, and your site in the folder `docs`:
 
 ```sh
-git clone --branch v0.3.3 https://github.com/madster456/bloody ../bloody
+git clone --branch v0.3.4 https://github.com/madster456/bloody ../bloody
 ../bloody/scripts/ui-views.sh docs
 ```
 

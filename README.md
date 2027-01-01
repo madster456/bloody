@@ -32,7 +32,7 @@ For components, pages and a theme of your own, a site is a small program. `blood
 from nothing. You need Blood 0.0.26, Git, and Clang 16 or newer, on Linux or macOS. On Windows, use WSL.
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/madster456/bloody/v0.3.3/new.blood
+curl -fsSLO https://raw.githubusercontent.com/madster456/bloody/v0.3.4/new.blood
 blood new.blood my-docs
 cd my-docs
 blood run -- dev

@@ -271,10 +271,10 @@ one that builds:
 
 ```yaml
       - name: Get Bloody
-        run: curl -fsSL https://github.com/madster456/bloody/releases/download/v0.3.3/bloody-0.3.3-linux-x64.tar.gz | tar -xz -C /tmp
+        run: curl -fsSL https://github.com/madster456/bloody/releases/download/v0.3.4/bloody-0.3.4-linux-x64.tar.gz | tar -xz -C /tmp
       - name: Build the site
         working-directory: docs
-        run: /tmp/bloody-0.3.3-linux-x64/bloody build
+        run: /tmp/bloody-0.3.4-linux-x64/bloody build
 ```
 
 If the site is all there is in the repository, leave out the lines with `working-directory` and the `with` over the first, and write `path: out`.
