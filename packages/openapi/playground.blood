@@ -1,0 +1,1110 @@
+/// The playground: a window that fills in a request, shows it as code, sends it and shows the answer.
+namespace bloody.openapi
+
+/// The script of the playground, as readers get it: with the English words in it, and without what is
+/// there for the people who read it here. Pages in other languages bring their own words.
+priv fn play_script() -> str { slim("$PLAY_REQUEST$PLAY_WINDOW").replace("USUAL_WORDS", script_labels(Labels {})) }
+
+/// `script` without the lines that are comments, and without the space that lines start with.
+priv fn slim(script: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(script.len())
+    for line in script.split("\n") {
+        let text = line.trim_start()
+        if text.len() == 0 || text.starts_with("//") { continue }
+        out.push_str(text)
+        out.push_byte('\n')
+    }
+    out.to_str() ?? script
+}
+
+/// A request from what is filled in, and its code. It says what `request.blood` and `samples.blood`
+/// say, byte for byte, which `playground.test.mjs` checks.
+priv const PLAY_REQUEST: str = r##"
+/* bd-page */window.bloodyPlay = window.bloodyPlay || (function () {
+  'use strict';
+  // ---- Values. An object is a Map, which keeps its order and takes any name, and a number keeps the way it
+  // is written, since those of JavaScript are too short for some
+
+  function Num(text) { this.text = text; }
+  function parse(text) {
+    JSON.parse(text);
+    var words = text.match(/"(?:[^"\\]|\\.)*"|[\[\]{},:]|[^\s\[\]{},:"]+/g), at = 0;
+    function next() {
+      var word = words[at++], out;
+      if (word === '{') {
+        for (out = new Map(); words[at] !== '}';) {
+          if (words[at] === ',') at++;
+          var key = JSON.parse(words[at]);
+          at += 2;
+          out.set(key, next());
+        }
+        at++;
+        return out;
+      }
+      if (word === '[') {
+        for (out = []; words[at] !== ']';) {
+          if (words[at] === ',') at++;
+          out.push(next());
+        }
+        at++;
+        return out;
+      }
+      if (word.charAt(0) === '"') return JSON.parse(word);
+      return word === 'true' ? true : word === 'false' ? false : word === 'null' ? null : new Num(word);
+    }
+    return next();
+  }
+  function isLeaf(v) { return !(v instanceof Map) && !Array.isArray(v); }
+  function leaf(v) { return v === null || v === undefined ? '' : v instanceof Num ? v.text : v instanceof File ? v.name : String(v); }
+  function bytes(text) { return new TextEncoder().encode(text); }
+  function inQuotes(text) { return JSON.stringify(text); }
+
+  // A value as JSON: over lines, or on `one` line
+  function write(v, depth, one) {
+    if (v === null || v === undefined || v instanceof File) return 'null';
+    if (v instanceof Num) return v.text || 'null';
+    if (typeof v === 'string') return inQuotes(v);
+    if (isLeaf(v)) return String(v);
+    var object = v instanceof Map, items = object ? Array.from(v) : v;
+    if (!items.length) return object ? '{}' : '[]';
+    var long = 0, flat = !object && items.length <= 6 && items.every(function (i) { long += bytes(leaf(i)).length + 4; return isLeaf(i); }) && long <= 60;
+    var gap = flat ? '' : one ? ' ' : '\n' + '  '.repeat(depth + 1), end = flat ? '' : one ? ' ' : '\n' + '  '.repeat(depth);
+    var said = items.map(function (i) { return object ? inQuotes(i[0]) + ': ' + write(i[1], depth + 1, one) : write(i, depth + 1, one); });
+    return (object ? '{' : '[') + gap + said.join(flat ? ', ' : ',' + gap) + end + (object ? '}' : ']');
+  }
+  function pretty(v) { return write(v, 0, false); }
+  function line(v) { return write(v, 0, true); }
+
+  // ---- A request from what is filled in
+
+  // `text` for a URL. In a query some marks can stay as they are, which reads better
+  function encoded(text, query) {
+    var out = '';
+    bytes(text).forEach(function (b) {
+      var c = String.fromCharCode(b);
+      out += /[A-Za-z0-9\-_.~]/.test(c) || query && /[,:@\/]/.test(c) ? c : '%' + (b < 16 ? '0' : '') + b.toString(16).toUpperCase();
+    });
+    return out;
+  }
+  function inner(v) { return isLeaf(v) ? leaf(v) : line(v); }
+  function joined(v, by) {
+    if (isLeaf(v)) return leaf(v);
+    if (Array.isArray(v)) return v.map(inner).join(by);
+    return Array.from(v).map(function (p) { return p[0] + by + inner(p[1]); }).join(by);
+  }
+  function pairs(name, v, list) {
+    if (Array.isArray(v)) return list === 'each' || list === 'deep' ? v.map(function (i) { return [name, joined(i, ',')]; }) : [[name, joined(v, list)]];
+    if (v instanceof Map) {
+      if (list !== 'each' && list !== 'deep') return [[name, joined(v, ',')]];
+      return Array.from(v).map(function (p) { return [list === 'deep' ? name + '[' + p[0] + ']' : p[0], joined(p[1], ',')]; });
+    }
+    return [[name, leaf(v)]];
+  }
+  function empty(v) { return v === undefined || v === '' || v instanceof Num && !v.text || !isLeaf(v) && !(v.size || v.length); }
+  function isFile(field) { return !!field && (field.kind === 'file' || field.kind === 'list' && field.fields[0].kind === 'file'); }
+  function bare(media) { return media.split(';')[0].trim().toLowerCase(); }
+
+  // The fields of a form as its parts, each `{name, value, file}`. `given` is the file that was chosen
+  function parts(play, v) {
+    var out = [], fields = play.body && play.body[0].fields || [];
+    if (!(v instanceof Map)) return out;
+    v.forEach(function (one, name) {
+      if (isFile(fields.filter(function (f) { return f.name === name; })[0])) {
+        var chosen = (Array.isArray(one) ? one : [one]).filter(function (f) { return f instanceof File; });
+        if (!chosen.length) out.push({ name: name, value: name === 'file' || !name ? 'file.bin' : name + '.bin', file: true });
+        chosen.forEach(function (f) { out.push({ name: name, value: f.name, file: true, given: f }); });
+      } else if (Array.isArray(one)) one.forEach(function (i) { out.push({ name: name, value: joined(i, ',') }); });
+      else out.push({ name: name, value: inner(one) });
+    });
+    return out;
+  }
+  function base64(text) {
+    var out = '';
+    bytes(text).forEach(function (b) { out += String.fromCharCode(b); });
+    return btoa(out);
+  }
+
+  // The request that `s` holds. Code gets the names of secrets in their place, and with `real` the request has
+  // them, and nothing that a page cannot send. `s` has the operation as `play`, the server, a value for each
+  // parameter as `inputs`, the chosen way in and the secrets, and the body: a value, a text or a file
+  function request(s, real) {
+    var play = s.play, path = play.path, query = [], headers = [], cookies = [], payload = { kind: '' };
+    (play.inputs || []).forEach(function (input, i) {
+      var v = s.inputs[i], name = input.field.name;
+      if (empty(v)) return;
+      if (input.list === 'json') v = line(v);
+      var one = joined(v, ',');
+      if (input.place === 'path') {
+        one = encoded(one).replace(/%2C/g, ',');
+        if (input.list === 'label') one = '.' + one;
+        if (input.list === 'matrix') one = ';' + name + '=' + one;
+        path = path.split('{' + name + '}').join(one);
+      }
+      if (input.place === 'query') query = query.concat(pairs(name, v, input.list));
+      if (input.place === 'header') headers.push([name, one]);
+      if (input.place === 'cookie') cookies.push(name + '=' + encoded(one));
+    });
+    ((play.ways || [])[s.way] || { keys: [] }).keys.forEach(function (key) {
+      var held = real ? s.secret(key).trim() : key.place === 'bearer' ? 'YOUR_TOKEN' : key.place === 'basic' ? 'YOUR_CREDENTIALS' : 'YOUR_API_KEY';
+      if (key.place === 'basic' && real) held = s.secret(key, 'user') || s.secret(key) ? base64(s.secret(key, 'user') + ':' + s.secret(key)) : '';
+      if (!held) return;
+      if (key.place === 'bearer') headers.push(['Authorization', 'Bearer ' + held]);
+      if (key.place === 'basic') headers.push(['Authorization', 'Basic ' + held]);
+      if (key.place === 'header') headers.push([key.field, held]);
+      if (key.place === 'query') query.push([key.field, held]);
+      if (key.place === 'cookie') cookies.push(key.field + '=' + held);
+    });
+    if (cookies.length && !real) headers.push(['Cookie', cookies.join('; ')]);
+    if (play.sends && s.carries) {
+      payload = { kind: play.sends, value: s.body, text: s.text, file: s.file };
+      if (play.sends === 'form' || play.sends === 'parts') payload.parts = parts(play, s.body).filter(function (p) { return !real || !p.file || p.given; });
+      if (play.sends === 'form') payload.text = payload.parts.map(function (p) { return encoded(p.name) + '=' + encoded(p.value); }).join('&');
+      if (play.sends === 'json') payload.text = s.raw === undefined ? pretty(s.body) : s.raw;
+      if (play.sends !== 'parts') headers.push(['Content-Type', play.media === '*/*' ? 'application/json' : play.media]);
+    }
+    var url = s.server.trim().replace(/\/+$/, '');
+    if (!/:\/\//.test(url)) url = location.origin + url;
+    url += path + (query.length ? '?' + query.map(function (p) { return encoded(p[0], true) + '=' + encoded(p[1], true); }).join('&') : '');
+    return { method: play.method, url: url, headers: headers, payload: payload, answer: play.answer };
+  }
+
+  // ---- The request as code
+
+  function quoted(text, mark) {
+    return mark + text.replace(/[\u0000-\u001f'"\\]/g, function (c) {
+      if (c === mark || c === '\\') return '\\' + c;
+      if (c === '"' || c === "'") return c;
+      var code = c.charCodeAt(0);
+      return { 9: '\\t', 10: '\\n', 13: '\\r' }[code] || '\\x' + (code < 16 ? '0' : '') + code.toString(16).toUpperCase();
+    }) + mark;
+  }
+  function shell(text) { return "'" + text.split("'").join("'\\''") + "'"; }
+  function raw(text) {
+    if (!/["\n\\]/.test(text)) return '"' + text.split('$').join('$$') + '"';
+    for (var hashes = '#'; text.indexOf('"' + hashes) >= 0;) hashes += '#';
+    return 'r' + hashes + '"' + text + '"' + hashes;
+  }
+  function goText(text) { return text.indexOf('`') >= 0 || !/["\n]/.test(text) ? inQuotes(text) : '`' + text + '`'; }
+  function isWord(text) { return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(text); }
+
+  // A value as an expression of JavaScript, or of Python
+  function expression(v, python, indent) {
+    var mark = python ? '"' : "'", step = python ? 4 : 2;
+    if (v === null || v === undefined) return python ? 'None' : 'null';
+    if (v === true || v === false) return python ? (v ? 'True' : 'False') : String(v);
+    if (v instanceof Num) return v.text || (python ? 'None' : 'null');
+    if (isLeaf(v)) return quoted(leaf(v), mark);
+    var object = v instanceof Map, items = object ? Array.from(v) : v;
+    if (!items.length) return object ? '{}' : '[]';
+    if (!object && items.length <= 6 && items.every(isLeaf)) return '[' + items.map(function (i) { return expression(i, python, 0); }).join(', ') + ']';
+    return (object ? '{' : '[') + items.map(function (i) {
+      var key = object ? (!python && isWord(i[0]) ? i[0] : quoted(i[0], mark)) + ': ' : '';
+      return '\n' + ' '.repeat(indent + step) + key + expression(object ? i[1] : i, python, indent + step) + ',';
+    }).join('') + '\n' + ' '.repeat(indent) + (object ? '}' : ']');
+  }
+  // The headers without the type that a language sets by itself: that of a form, and plain JSON
+  function stated(r, form, json) {
+    return r.headers.filter(function (h) { return h[0] !== 'Content-Type' || !(form && r.payload.kind === 'form') && !(json && h[1] === 'application/json'); });
+  }
+
+  function curl(r) {
+    var out = 'curl ' + (r.method === 'HEAD' ? '--head ' : r.method === 'GET' ? '' : '-X ' + r.method + ' ') + shell(r.url), body = r.payload;
+    function add(name, text) { out += ' \\\n  ' + name + ' ' + text; }
+    stated(r, true).forEach(function (h) { add('-H', shell(h[0] + ': ' + h[1])); });
+    if (body.kind === 'json' || body.kind === 'text') add('-d', shell(body.text));
+    if (body.kind === 'form') body.parts.forEach(function (p) { add('--data-urlencode', shell(p.name + '=' + p.value)); });
+    if (body.kind === 'parts') body.parts.forEach(function (p) {
+      add(!p.file && /^[@<]/.test(p.value) ? '--form-string' : '-F', shell(p.name + (p.file ? '=@' : '=') + p.value));
+    });
+    if (body.kind === 'file') add('--data-binary', '@file.bin');
+    return out;
+  }
+
+  function javascript(r) {
+    var out = '', body = r.payload, headers = stated(r, true), q = function (text) { return quoted(text, "'"); };
+    var note = '// `file` is a File, such as the one a reader picks in an input\n';
+    if (body.kind === 'file') out += note;
+    if (body.kind === 'parts') {
+      if (body.parts.some(function (p) { return p.file; })) out += note;
+      out += 'const form = new FormData();\n';
+      body.parts.forEach(function (p) { out += 'form.append(' + q(p.name) + ', ' + (p.file ? 'file' : q(p.value)) + ');\n'; });
+      out += '\n';
+    }
+    out += 'const response = await fetch(' + q(r.url);
+    if (r.method !== 'GET' || headers.length || body.kind) {
+      out += ', {\n';
+      if (r.method !== 'GET') out += "  method: '" + r.method + "',\n";
+      if (headers.length) {
+        out += '  headers: {\n';
+        headers.forEach(function (h) { out += '    ' + (isWord(h[0]) ? h[0] : q(h[0])) + ': ' + q(h[1]) + ',\n'; });
+        out += '  },\n';
+      }
+      if (body.kind === 'json') out += '  body: JSON.stringify(' + expression(body.value, false, 2) + '),\n';
+      if (body.kind === 'text') out += '  body: ' + q(body.text) + ',\n';
+      if (body.kind === 'form') out += '  body: new URLSearchParams([\n' + body.parts.map(function (p) { return '    [' + q(p.name) + ', ' + q(p.value) + '],\n'; }).join('') + '  ]),\n';
+      if (body.kind === 'parts') out += '  body: form,\n';
+      if (body.kind === 'file') out += '  body: file,\n';
+      out += '}';
+    }
+    out += ');\nif (!response.ok) throw new Error(`Status ${response.status}`);';
+    var how = { json: 'json', text: 'text', file: 'blob' }[r.answer];
+    return out + (how ? '\nconst result = await response.' + how + '();' : '');
+  }
+
+  function python(r) {
+    var body = r.payload, headers = stated(r, true, true), q = function (text) { return quoted(text, '"'); };
+    var known = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/.test(r.method);
+    var out = 'import requests\n\nresponse = requests.' + (known ? r.method.toLowerCase() + '(\n' : 'request(\n    "' + r.method + '",\n') + '    ' + q(r.url) + ',\n';
+    function list(name, files) {
+      var some = body.parts.filter(function (p) { return !!p.file === files; });
+      if (some.length) out += '    ' + name + '=[\n' + some.map(function (p) { return '        (' + q(p.name) + ', ' + (files ? 'open(' + q(p.value) + ', "rb")' : q(p.value)) + '),\n'; }).join('') + '    ],\n';
+    }
+    if (headers.length) out += '    headers={\n' + headers.map(function (h) { return '        ' + q(h[0]) + ': ' + q(h[1]) + ',\n'; }).join('') + '    },\n';
+    if (body.kind === 'json') out += '    json=' + expression(body.value, true, 4) + ',\n';
+    if (body.kind === 'text') out += '    data=' + q(body.text) + '.encode(),\n';
+    if (body.kind === 'form' || body.kind === 'parts') list('data', false);
+    if (body.kind === 'parts') list('files', true);
+    if (body.kind === 'file') out += '    data=open("file.bin", "rb"),\n';
+    out += '    timeout=10,\n)\nresponse.raise_for_status()';
+    var how = { json: 'json()', text: 'text', file: 'content' }[r.answer];
+    return out + (how ? '\nresult = response.' + how : '');
+  }
+
+  function go(r) {
+    var check = '\tif err != nil {\n\t\tlog.Fatal(err)\n\t}\n', uses = ['fmt', 'io', 'log', 'net/http'], made = '', from = 'nil', body = r.payload;
+    if (/^(json|text|form)$/.test(body.kind)) {
+      uses.push('strings');
+      made = '\tbody := strings.NewReader(' + goText(body.text) + ')\n';
+      from = 'body';
+    }
+    if (body.kind === 'file') {
+      uses.push('os');
+      made = '\tbody, err := os.Open("file.bin")\n' + check + '\tdefer body.Close()\n';
+      from = 'body';
+    }
+    if (body.kind === 'parts') {
+      uses.push('bytes', 'mime/multipart');
+      made = '\tvar body bytes.Buffer\n\tform := multipart.NewWriter(&body)\n';
+      body.parts.forEach(function (p) {
+        if (!p.file) { made += '\tform.WriteField(' + inQuotes(p.name) + ', ' + goText(p.value) + ')\n'; return; }
+        uses.push('os');
+        made += '\tif file, err := os.ReadFile(' + inQuotes(p.value) + '); err != nil {\n\t\tlog.Fatal(err)\n\t} else if part, err := form.CreateFormFile(' + inQuotes(p.name) + ', ' + inQuotes(p.value) + '); err != nil {\n\t\tlog.Fatal(err)\n\t} else {\n\t\tpart.Write(file)\n\t}\n';
+      });
+      made += '\tform.Close()\n';
+      from = '&body';
+    }
+    return 'package main\n\nimport (\n' + ['bytes', 'fmt', 'io', 'log', 'mime/multipart', 'net/http', 'os', 'strings'].filter(function (name) { return uses.indexOf(name) >= 0; }).map(function (name) { return '\t"' + name + '"\n'; }).join('')
+      + ')\n\nfunc main() {\n' + made + '\trequest, err := http.NewRequest(' + inQuotes(r.method) + ', ' + inQuotes(r.url) + ', ' + from + ')\n' + check
+      + r.headers.map(function (h) { return '\trequest.Header.Set(' + inQuotes(h[0]) + ', ' + inQuotes(h[1]) + ')\n'; }).join('')
+      + (body.kind === 'parts' ? '\trequest.Header.Set("Content-Type", form.FormDataContentType())\n' : '')
+      + '\tresponse, err := http.DefaultClient.Do(request)\n' + check + '\tdefer response.Body.Close()\n\tanswer, err := io.ReadAll(response.Body)\n' + check + '\tfmt.Println(response.Status, string(answer))\n}';
+  }
+
+  function blood(r, id) {
+    var body = r.payload, headers = stated(r, false, true), file = body.kind === 'file';
+    if (body.kind === 'parts') return '';
+    var out = 'pub fn ' + id.split('-').join('_') + '()' + (r.answer === 'none' ? '' : r.answer === 'file' ? ' -> Vec<u8>' : ' -> str')
+      + '\n    needs { http.Client' + (file ? ', std.sys.Fs' : '') + ' } fails { http.ClientError' + (headers.length ? ', http.InvalidHeader' : '') + (file ? ', std.sys.IoError' : '') + ' }\n{\n';
+    if (file) out += '    let file = std.sys.Fs.read("file.bin")?\n';
+    var small = r.method.toLowerCase();
+    out += '    let request = http.ClientRequest.' + (/^(GET|POST|PUT|PATCH|DELETE|HEAD)$/.test(r.method) ? small + '(' : 'new(http.Method.' + small.charAt(0).toUpperCase() + small.slice(1) + ', ') + raw(r.url) + ')';
+    headers.forEach(function (h) {
+      out += h[0] === 'Authorization' && h[1].indexOf('Bearer ') === 0 ? '\n        .with_bearer(' + raw(h[1].slice(7)) + ')?' : '\n        .with_header(' + raw(h[0]) + ', ' + raw(h[1]) + ')?';
+    });
+    if (body.kind === 'json') out += '\n        .with_json_body(' + raw(body.text) + ')';
+    if (body.kind === 'text' || body.kind === 'form') out += '\n        .with_text_body(' + raw(body.text) + ')';
+    if (file) out += '\n        .with_bytes_body(move file)';
+    out += (r.answer === 'none' ? '\n    let _ = ' : '\n    let answer = ') + 'http.Client.execute(request)?.filter_status_ok()?\n';
+    if (r.answer === 'file') out += '    answer.bytes().to_vec()\n';
+    else if (r.answer !== 'none') out += '    answer.text()?\n';
+    return out + '}';
+  }
+
+  return {
+    Num: Num, parse: parse, pretty: pretty, line: line, isLeaf: isLeaf, leaf: leaf, empty: empty, isFile: isFile, bare: bare, request: request,
+    langs: { curl: ['curl', curl], javascript: ['JavaScript', javascript], python: ['Python', python], go: ['Go', go], blood: ['Blood', blood] },
+  };
+})();
+"##
+
+/// The window. It sends nothing until a reader presses Send, and what is typed is in the page's memory
+/// only: it is there again on the next page, and gone when the tab is closed or loaded anew.
+priv const PLAY_WINDOW: str = r##"
+(function (core) {
+  'use strict';
+  if (core.open) return;
+  var doc = document, Num = core.Num, USUAL = USUAL_WORDS, kept = {}, secrets = {}, shown = null, serial = 0;
+
+  function make(tag, name, text) {
+    var el = doc.createElement(tag);
+    if (name) el.className = name;
+    if (text) el.textContent = text;
+    if (tag === 'button') el.type = 'button';
+    return el;
+  }
+  function icon(shape) {
+    var el = make('span');
+    el.innerHTML = '<svg class="bd-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shape + '</svg>';
+    return el.firstChild;
+  }
+  var CROSS = '<path d="m4 4 8 8M12 4l-8 8"/>', PLUS = '<path d="M8 3.25v9.5M3.25 8h9.5"/>', CHECK = '<path d="m3.25 8.5 3.25 3.25 6.25-7.25"/>';
+  var COPY = '<rect x="5.75" y="5.75" width="7.5" height="7.5" rx="1.75"/><path d="M10.25 5.5v-1a1.75 1.75 0 0 0-1.75-1.75h-4A1.75 1.75 0 0 0 2.75 4.5v4a1.75 1.75 0 0 0 1.75 1.75h1"/>';
+  function tool(name, label, shape, press) {
+    var button = make('button', name);
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.append(icon(shape));
+    button.addEventListener('click', press);
+    return button;
+  }
+  function copier(label, text) {
+    var button = tool('bd-oa-copy', label, COPY, function () {
+      navigator.clipboard.writeText(text()).then(function () {
+        button.dataset.done = '';
+        setTimeout(function () { delete button.dataset.done; }, 1500);
+      }, function () {});
+    });
+    button.append(icon(CHECK));
+    return button;
+  }
+  // A line, with code between backticks
+  function prose(text, name) {
+    var el = make('p', name);
+    text.split('`').forEach(function (part, i) { el.append(i % 2 ? make('code', '', part) : part); });
+    return el;
+  }
+  function choice(label, options, value, change) {
+    var box = make('span', 'bd-oa-pick'), select = make('select');
+    select.setAttribute('aria-label', label);
+    options.forEach(function (one) {
+      var option = make('option', '', one[1]);
+      option.value = one[0];
+      select.append(option);
+    });
+    select.value = value;
+    select.addEventListener('change', function () { change(select.value); });
+    box.append(select);
+    return box;
+  }
+  function plain(input) {
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('autocapitalize', 'off');
+    return input;
+  }
+
+  // ---- Colors for code, in the classes of the page's own
+
+  var WORDS = {
+    javascript: /^(const|new|await|if|throw|true|false|null)$/, python: /^(import|True|False|None)$/,
+    go: /^(package|import|func|if|else|nil|return|defer|var)$/, blood: /^(pub|fn|let|needs|fails|move)$/, json: /^(true|false|null)$/,
+  };
+  function paint(text, lang) {
+    var out = doc.createDocumentFragment(), from = 0, hit, find = /\/\/.*|r(#+)"[^]*?"\1|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|[A-Za-z_][\w]*/g;
+    if (text.length > 40000) { out.append(text); return out; }
+    while ((hit = find.exec(text))) {
+      var word = hit[0], first = word.charAt(0), name = '', after = text.charAt(find.lastIndex);
+      if (first === '/') name = lang === 'curl' || lang === 'json' || lang === 'python' ? '' : 'tk-c';
+      else if (/["'`]/.test(first) || hit[1]) name = lang === 'json' && after === ':' ? 'tk-p' : 'tk-s';
+      else if (/[-\d]/.test(first)) name = 'tk-n';
+      else if (WORDS[lang] && WORDS[lang].test(word)) name = 'tk-k';
+      else if (after === '(') name = 'tk-f';
+      if (!name) continue;
+      out.append(text.slice(from, hit.index), make('span', name, word));
+      from = find.lastIndex;
+    }
+    out.append(text.slice(from));
+    return out;
+  }
+
+  // ---- What a field starts with
+
+  function first(field, depth) {
+    depth = depth || 0;
+    // One that cannot be without itself has no end
+    if (depth > 12) return null;
+    switch (field.kind) {
+      case 'number': return new Num('');
+      case 'boolean': return true;
+      case 'choice': return core.parse(field.choices[0]);
+      case 'list': return [];
+      case 'map': return new Map();
+      case 'forms': return marked(field.fields[0], first(field.fields[0], depth + 1));
+      case 'object':
+        return new Map((field.fields || []).filter(function (f) { return f.required; }).map(function (f) { return [f.name, first(f, depth + 1)]; }));
+      case 'file': case 'any': return null;
+    }
+    return '';
+  }
+  // What is `again` the field around it takes that one's place: from here on, a tree can grow inside itself
+  function link(field, ids) {
+    if (field.kind === 'again') {
+      var same = ids[field.at] || { kind: 'any' };
+      ['kind', 'fields', 'choices'].forEach(function (name) { field[name] = same[name]; });
+      return;
+    }
+    if (field.id) { ids = Object.assign({}, ids); ids[field.id] = field; }
+    (field.fields || []).forEach(function (f) { link(f, ids); });
+  }
+  function marked(form, value) {
+    if (value instanceof Map) (form.marks || []).forEach(function (mark) { value.set(mark.value, mark.doc); });
+    return value;
+  }
+  // Whether the form for `field` can show `v`. What it cannot is shown as JSON
+  function fits(field, v) {
+    switch (field.kind) {
+      case 'text': return typeof v === 'string';
+      case 'number': return v instanceof Num;
+      case 'boolean': return typeof v === 'boolean';
+      case 'mixed': return core.isLeaf(v) && v !== null;
+      case 'choice': return core.isLeaf(v) && field.choices.indexOf(core.pretty(v)) >= 0;
+      case 'list': return Array.isArray(v);
+      case 'object': case 'map': return v instanceof Map;
+      case 'forms': return true;
+      case 'file': return v === null || v instanceof File || Array.isArray(v);
+    }
+    return false;
+  }
+  function formOf(field, v) {
+    var at = 0, best = -1;
+    field.fields.forEach(function (form, i) {
+      var score = fits(form, v) ? 1 : -1;
+      if (v instanceof Map && score > 0) {
+        (form.fields || []).forEach(function (f) { if (v.has(f.name)) score++; else if (f.required) score--; });
+        (form.marks || []).forEach(function (m) { score += v.get(m.value) === m.doc ? 100 : -100; });
+      }
+      if (score > best) { best = score; at = i; }
+    });
+    return at;
+  }
+
+  // ---- The form. `slot` is `{get, set}`, and each part draws itself anew when what is in it changes
+
+  function Form(s, say) {
+    var ui = this;
+    ui.changed = function () {};
+
+    // A name, its type and what can be done with it, over the field for it
+    ui.row = function (name, kind, needed, control, actions, said) {
+      var row = make('div', 'bd-oa-field'), head = make('div', 'bd-oa-field-head'), field = control && (control.matches('input, select, textarea') ? control : control.querySelector(':scope > :is(input, select, textarea)'));
+      var label = make(field ? 'label' : 'span', said ? 'bd-oa-name bd-oa-said' : 'bd-oa-name', name);
+      if (field) { field.id = 'bd-play-' + (++serial); label.htmlFor = field.id; }
+      else if (control) { label.id = 'bd-play-' + (++serial); control.setAttribute('role', 'group'); control.setAttribute('aria-labelledby', label.id); }
+      if (needed) {
+        var star = make('span', 'bd-oa-star', '*');
+        star.title = say('required');
+        label.append(star);
+        if (field) field.required = true;
+      }
+      head.append(label, make('span', 'bd-oa-kind', kind || ''));
+      (actions || []).forEach(function (a) { head.append(a); });
+      row.append(head);
+      if (control) row.append(control);
+      return row;
+    };
+
+    function type(field) {
+      var names = { text: 'string', choice: 'enum', map: 'object', mixed: 'any' };
+      if (field.kind === 'list') return field.fields[0].kind === 'any' ? 'array' : type(field.fields[0]) + '[]';
+      if (field.kind === 'forms') return '';
+      return names[field.kind] || field.kind;
+    }
+    ui.type = type;
+
+    function text(slot, number, hint) {
+      var v = slot.get(), many = typeof v === 'string' && v.indexOf('\n') >= 0, input = plain(make(many ? 'textarea' : 'input'));
+      if (many) input.rows = Math.min(10, v.split('\n').length + 1);
+      // Not `type=number`, which takes a value away that it does not like, without a word
+      if (number) input.inputMode = 'decimal';
+      input.value = v === undefined ? '' : core.leaf(v);
+      if (hint) input.placeholder = hint;
+      input.addEventListener('input', function () {
+        slot.set(slot.mixed ? guess(input.value) : number ? new Num(input.value.trim()) : input.value);
+        ui.changed();
+      });
+      input.wrong = function () {
+        var held = slot.get();
+        if (slot.needed && core.empty(held)) return say('fill_in', slot.name);
+        if (held instanceof Num && (held.text || !slot.loose) && !/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(held.text)) return say('not_a_number', slot.name);
+        return slot.check ? slot.check(held) : '';
+      };
+      return input;
+    }
+    function guess(words) { return /^-?(0|[1-9]\d*)(\.\d+)?$/.test(words) ? new Num(words) : words === 'true' ? true : words === 'false' ? false : words; }
+
+    function pick(slot, values) {
+      var select = make('select'), now = slot.get();
+      if (slot.loose) select.append(new Option(say(slot.needed ? 'choose' : 'not_sent'), ''));
+      values.forEach(function (json) { select.append(new Option(json.charAt(0) === '"' ? JSON.parse(json) || '""' : json, json)); });
+      select.value = now === undefined ? '' : core.pretty(now);
+      select.addEventListener('change', function () { slot.set(select.value ? core.parse(select.value) : undefined); ui.changed(); });
+      select.wrong = function () { return slot.needed && slot.get() === undefined ? say('fill_in', slot.name) : ''; };
+      var box = make('span', 'bd-oa-pick bd-oa-wide');
+      box.append(select);
+      return box;
+    }
+
+    function file(slot, several) {
+      var input = make('input');
+      input.type = 'file';
+      input.multiple = several;
+      input.addEventListener('change', function () { slot.set(several ? Array.from(input.files) : input.files[0] || null); ui.changed(); });
+      input.wrong = function () { return input.files.length || !slot.needed && !slot.asks ? '' : say('choose_file', slot.name); };
+      return input;
+    }
+
+    // Anything else, as JSON
+    function json(slot) {
+      var area = plain(make('textarea')), bad = '', v = slot.get();
+      area.value = v === undefined ? '' : core.pretty(v);
+      area.rows = Math.min(10, area.value.split('\n').length);
+      area.addEventListener('input', function () {
+        bad = '';
+        try { slot.set(core.parse(area.value)); } catch (e) { bad = e.message; }
+        ui.changed();
+      });
+      area.wrong = function () { return bad ? say('not_json', slot.name, bad) : ''; };
+      return area;
+    }
+
+    function list(field, slot) {
+      var box = make('div', 'bd-oa-nest'), one = field.fields[0];
+      function draw(to) {
+        box.textContent = '';
+        slot.get().forEach(function (_, i) {
+          var inside = { name: slot.name + '[' + i + ']', get: function () { return slot.get()[i]; }, set: function (v) { slot.get()[i] = v; } };
+          box.append(ui.row(String(i + 1), type(one), false, ui.control(one, inside), [tool('bd-oa-drop', say('remove', inside.name), CROSS, function () {
+            slot.get().splice(i, 1);
+            draw(i);
+            ui.changed();
+          })]));
+        });
+        var more = make('button', 'bd-oa-add');
+        more.append(icon(PLUS), say('add_item'));
+        more.addEventListener('click', function () { slot.get().push(first(one)); draw(slot.get().length - 1); ui.changed(); });
+        more.wrong = function () { return slot.needed && !slot.get().length ? say('fill_in', slot.name) : ''; };
+        box.append(more);
+        if (to !== undefined) focus(box.children[to] || more);
+      }
+      draw();
+      return box;
+    }
+    function focus(el) { var to = el.matches('button') ? el : el.querySelector('input, select, textarea, button'); if (to) to.focus(); }
+
+    // The fields of an object. Those that it can do without are there once a reader adds them
+    function object(field, slot) {
+      var box = make('div', 'bd-oa-nest');
+      function draw(to) {
+        var all = slot.get(), known = (field.fields || []).map(function (f) { return f.name; }), found;
+        box.textContent = '';
+        function row(f) {
+          var has = all.has(f.name), inside = { name: f.name, asks: f.required, get: function () { return slot.get().get(f.name); }, set: function (v) { slot.get().set(f.name, v); } }, actions = [];
+          if (!f.required) actions.push(has
+            ? tool('bd-oa-drop', say('remove', f.name), CROSS, function () { slot.get().delete(f.name); draw(f.name); ui.changed(); })
+            : tool('bd-oa-drop', say('add', f.name), PLUS, function () { put(f); draw(f.name); ui.changed(); }));
+          var el = ui.row(f.name, type(f), f.required, has ? ui.control(f, inside) : null, actions);
+          if (!has) el.classList.add('bd-oa-absent');
+          if (f.name === to) found = el;
+          box.append(el);
+        }
+        // In the order of the schema, whatever order the reader adds them in
+        function put(f) {
+          var before = new Map(slot.get()), now = slot.get();
+          before.set(f.name, first(f));
+          now.clear();
+          known.forEach(function (name) { if (before.has(name)) { now.set(name, before.get(name)); before.delete(name); } });
+          before.forEach(function (v, name) { now.set(name, v); });
+        }
+        (field.fields || []).forEach(function (f) {
+          if (f.required && !all.has(f.name)) put(f);
+          row(f);
+        });
+        all.forEach(function (_, name) { if (known.indexOf(name) < 0) row({ name: name, kind: 'any' }); });
+        if (found) focus(found);
+      }
+      draw();
+      return box;
+    }
+
+    function map(field, slot) {
+      var box = make('div', 'bd-oa-nest'), one = field.fields[0];
+      function draw(to) {
+        box.textContent = '';
+        slot.get().forEach(function (_, name) {
+          var inside = { name: name, get: function () { return slot.get().get(name); }, set: function (v) { slot.get().set(name, v); } };
+          box.append(ui.row(name, type(one), false, ui.control(one, inside), [tool('bd-oa-drop', say('remove', name), CROSS, function () { slot.get().delete(name); draw(''); ui.changed(); })]));
+        });
+        var line = make('div', 'bd-oa-new'), input = plain(make('input')), more = make('button', 'bd-oa-add');
+        input.placeholder = say('entry_name');
+        input.setAttribute('aria-label', say('entry_name'));
+        more.append(icon(PLUS), say('add_entry'));
+        function add() {
+          if (!input.value) { input.focus(); return; }
+          if (!slot.get().has(input.value)) slot.get().set(input.value, first(one));
+          draw(input.value);
+          ui.changed();
+        }
+        more.addEventListener('click', add);
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); add(); } });
+        line.append(input, more);
+        box.append(line);
+        if (to) focus(box.children[Array.from(slot.get().keys()).indexOf(to)]);
+        else if (to === '') input.focus();
+      }
+      draw();
+      return box;
+    }
+
+    function forms(field, slot) {
+      var box = make('div', 'bd-oa-forms'), at = formOf(field, slot.get());
+      function draw() {
+        box.textContent = '';
+        box.append(choice(slot.name || say('body'), field.fields.map(function (f, i) { return [String(i), f.name || type(f) || String(i + 1)]; }), String(at), function (to) {
+          at = Number(to);
+          slot.set(marked(field.fields[at], first(field.fields[at])));
+          draw();
+          box.querySelector('select').focus();
+          ui.changed();
+        }), ui.control(field.fields[at], slot));
+      }
+      draw();
+      return box;
+    }
+
+    ui.control = function (field, slot) {
+      var v = slot.get();
+      if (v !== undefined && !fits(field, v)) return json(slot);
+      if (core.isFile(field)) return file(slot, field.kind === 'list');
+      switch (field.kind) {
+        case 'text': return text(slot, false, slot.hint);
+        case 'number': return text(slot, true, slot.hint);
+        case 'mixed': slot.mixed = true; return text(slot, false, slot.hint);
+        case 'boolean': return pick(slot, ['true', 'false']);
+        case 'choice': return pick(slot, field.choices);
+        case 'list': return list(field, slot);
+        case 'object': return object(field, slot);
+        case 'map': return map(field, slot);
+        case 'forms': return forms(field, slot);
+      }
+      return json(slot);
+    };
+  }
+
+  // ---- The window of one operation
+
+  function Panel(play, words) {
+    var all = Object.assign({}, USUAL, words), panel = this, el = make('dialog', 'bd-oa-panel');
+    function say(name, one, two) { return all[name].split('{1}').join(one).split('{2}').join(two); }
+    (play.body || []).concat((play.inputs || []).map(function (input) { return input.field; })).forEach(function (field) { link(field, {}); });
+    var api = JSON.stringify(play.servers), s = panel.held = {
+      play: play, server: play.servers[0].url, way: 0, carries: !!play.sends,
+      inputs: (play.inputs || []).map(function (input) { return input.value ? core.parse(input.value) : undefined; }),
+      secret: function (key, part) { return secrets[api + key.name + (part || '')] || ''; },
+    };
+    var samples = play.samples || [], lang = (play.langs || [])[0], ui = new Form(s, say), mode = 'form';
+    function fill(sample) {
+      if (play.sends === 'text') { s.text = sample ? sample.value : ''; return; }
+      s.raw = undefined;
+      s.body = sample ? core.parse(sample.value) : play.body && play.body.length ? first(play.body[0]) : null;
+      // A file has to come from the reader
+      if (s.body instanceof Map && play.sends !== 'json') play.body[0].fields && play.body[0].fields.forEach(function (f) { if (core.isFile(f) && s.body.has(f.name)) s.body.set(f.name, f.kind === 'list' ? [] : null); });
+    }
+    fill(samples[0]);
+
+    // The bar: where the request goes
+    var head = make('header', 'bd-oa-panel-head'), title = make('h2', '', play.title), form = make('form'), bar = make('div', 'bd-oa-to'), send = make('button', 'bd-oa-send');
+    title.id = 'bd-play-' + (++serial);
+    el.setAttribute('aria-labelledby', title.id);
+    form.noValidate = true;
+    head.append(title, tool('bd-oa-drop', say('close'), CROSS, function () { el.close(); }));
+    var TONES = { GET: 'bd-oa-method bd-oa-reads', HEAD: 'bd-oa-method bd-oa-reads', POST: 'bd-oa-method bd-oa-adds', PUT: 'bd-oa-method bd-oa-changes', PATCH: 'bd-oa-method bd-oa-changes', DELETE: 'bd-oa-method bd-oa-removes' };
+    bar.append(make('span', TONES[play.method] || 'bd-oa-method', play.method));
+    var server;
+    if (play.servers.length > 1) {
+      var box = choice(say('server'), play.servers.map(function (one) { return [one.url, one.url || say('this_site')]; }), s.server, function (to) { s.server = to; changed(); });
+      server = box.firstChild;
+      bar.append(box);
+    } else {
+      server = plain(make('input', 'bd-oa-server'));
+      server.value = s.server;
+      server.placeholder = say('this_site');
+      server.inputMode = 'url';
+      server.setAttribute('aria-label', say('server'));
+      server.addEventListener('input', function () { s.server = server.value; changed(); });
+      bar.append(server);
+    }
+    server.wrong = function () {
+      try { if (/^https?:$/.test(new URL(s.server.trim() || '/', location.origin).protocol)) return ''; } catch (e) { /* said below */ }
+      return say('not_an_address', s.server);
+    };
+    bar.append(make('code', '', play.path));
+    send.type = 'submit';
+    send.textContent = say('send');
+    send.title = (/Mac|iP/.test(navigator.platform) ? '\u2318' : 'Ctrl') + ' + Enter';
+    bar.append(send);
+
+    // On a phone one of three parts shows at a time
+    var tabs = make('div', 'bd-oa-turns'), halves = make('div', 'bd-oa-halves'), left = make('div', 'bd-oa-left'), code = make('section', 'bd-oa-view bd-oa-made'), answer = make('section', 'bd-oa-view bd-oa-answer');
+    function turn(to) {
+      halves.dataset.shown = to;
+      Array.from(tabs.children).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.to === to)); });
+    }
+    [['request', 'request'], ['code', 'code'], ['answer', 'response']].forEach(function (one) {
+      if (one[0] === 'code' && !lang) return;
+      var b = make('button', '', say(one[1]));
+      b.dataset.to = one[0];
+      b.addEventListener('click', function () { turn(one[0]); });
+      tabs.append(b);
+    });
+
+    var wrong = make('p', 'bd-oa-wrong');
+    wrong.setAttribute('role', 'alert');
+    wrong.hidden = true;
+
+    function part(name, tools) {
+      var section = make('section', 'bd-oa-part'), top = make('div', 'bd-oa-part-head'), h = make('h3', '', name);
+      top.append(h);
+      (tools || []).forEach(function (t) { top.append(t); });
+      section.append(top);
+      left.append(section);
+      return section;
+    }
+
+    // Who asks
+    var ways = (play.ways || []).filter(function (way) { return way.keys.length; }).length ? play.ways : [];
+    function named(key) { return key.title.split('`').join(''); }
+    if (ways.length) {
+      var keys = make('div', 'bd-oa-stack'), tools = [];
+      if (ways.length > 1) tools.push(choice(say('authorization'), ways.map(function (way, i) { return [String(i), way.keys.map(named).join(' ' + say('and') + ' ') || say('no_key')]; }), '0', function (to) { s.way = Number(to); door(); changed(); }));
+      function secret(key, label, kind, which) {
+        var input = plain(make('input')), name = api + key.name + (which || '');
+        input.type = which ? 'text' : 'password';
+        // The browser is asked not to keep it, and this script never does
+        input.autocomplete = which ? 'off' : 'new-password';
+        input.dataset['1pIgnore'] = '';
+        input.dataset.lpignore = 'true';
+        input.value = secrets[name] || '';
+        input.fresh = function () { input.value = secrets[name] || ''; };
+        input.addEventListener('input', function () { secrets[name] = input.value; });
+        input.wrong = function () {
+          if (key.place !== 'header' && key.place !== 'bearer') return '';
+          try { new Headers([['x', input.value.trim()]]); } catch (e) { return say('not_a_header', label); }
+          return '';
+        };
+        keys.append(ui.row(label, kind, false, input, [], key.place === 'bearer' || key.place === 'basic'));
+      }
+      function door() {
+        keys.textContent = '';
+        ways[s.way].keys.forEach(function (key) {
+          if (!key.place) { keys.append(prose(say('no_certificate'), 'bd-oa-hint')); return; }
+          if (key.place === 'basic') { secret(key, say('user_name'), '', 'user'); secret(key, say('password'), ''); }
+          else secret(key, key.place === 'bearer' ? named(key) : key.field, key.place === 'bearer' ? '' : key.place);
+          if (key.place === 'cookie') keys.append(prose(say('no_cookies', key.field), 'bd-oa-hint'));
+          (key.links || []).forEach(function (link) {
+            if (!/^https?:/.test(link.doc)) return;
+            var a = make('a', '', link.doc), p = make('p', 'bd-oa-hint', link.value + ' ');
+            a.href = link.doc;
+            a.target = '_blank';
+            a.rel = 'noreferrer';
+            p.append(a);
+            keys.append(p);
+          });
+        });
+        if (!keys.children.length) keys.append(make('p', 'bd-oa-hint', say('no_key')));
+      }
+      part(say('authorization'), tools).append(keys);
+      door();
+    }
+
+    // The parameters
+    [['path', 'path_parameters'], ['query', 'query_parameters'], ['header', 'headers'], ['cookie', 'cookies']].forEach(function (place) {
+      var rows = make('div', 'bd-oa-stack');
+      (play.inputs || []).forEach(function (input, i) {
+        if (input.place !== place[0]) return;
+        var field = input.field, holder = make('div'), hint = input.hint ? core.parse(input.hint) : undefined;
+        var slot = { name: field.name, needed: field.required, loose: true, hint: hint === undefined || !core.isLeaf(hint) ? '' : core.leaf(hint), get: function () { return s.inputs[i]; }, set: function (v) { s.inputs[i] = v; } };
+        if (place[0] === 'header') slot.check = function (v) {
+          try { new Headers([['x', core.isLeaf(v) ? core.leaf(v) : core.line(v)]]); } catch (e) { return say('not_a_header', field.name); }
+          return '';
+        };
+        var simple = /^(text|number|mixed|boolean|choice)$/.test(field.kind);
+        function draw(focus) {
+          holder.textContent = '';
+          var there = simple || s.inputs[i] !== undefined || field.required;
+          if (there && !simple && s.inputs[i] === undefined) s.inputs[i] = first(field);
+          var act = simple || field.required ? [] : [there
+            ? tool('bd-oa-drop', say('remove', field.name), CROSS, function () { s.inputs[i] = undefined; draw(true); changed(); })
+            : tool('bd-oa-drop', say('add', field.name), PLUS, function () { s.inputs[i] = input.value || input.hint ? core.parse(input.value || input.hint) : first(field); draw(true); changed(); })];
+          var row = ui.row(field.name, ui.type(field), field.required, there ? ui.control(field, slot) : null, act);
+          if (!there) row.classList.add('bd-oa-absent');
+          holder.append(row);
+          if (focus) row.querySelector('input, select, textarea, button').focus();
+        }
+        draw();
+        rows.append(holder);
+        if (place[0] === 'cookie') rows.append(prose(say('no_cookies', field.name), 'bd-oa-hint'));
+      });
+      if (rows.children.length) part(say(place[1])).append(rows);
+    });
+
+    // What it carries
+    if (play.sends) {
+      var root = play.body && play.body[0], both = play.sends !== 'text' && play.sends !== 'file' && root && root.kind !== 'any' && (play.sends === 'json' || root.kind === 'object');
+      var inside = make('div', 'bd-oa-stack'), top = [];
+      if (!both) mode = 'json';
+      var media = make('span', 'bd-oa-kind', core.bare(play.media)), section = part(say('request_body'), [media]), headline = section.firstChild;
+      function area(value, set, label) {
+        var input = plain(make('textarea', 'bd-oa-whole'));
+        input.value = value;
+        input.rows = Math.max(6, Math.min(18, value.split('\n').length + 1));
+        input.setAttribute('aria-label', label);
+        input.addEventListener('input', function () { set(input.value); changed(); });
+        return input;
+      }
+      function contents() {
+        inside.textContent = '';
+        headline.querySelectorAll('.bd-oa-pick, .bd-oa-switch, .bd-oa-drop').forEach(function (one) { one.remove(); });
+        if (s.carries && samples.length > 1) headline.append(choice(say('example'), samples.map(function (one, i) { return [String(i), one.name || String(i + 1)]; }), s.sample || '0', function (to) {
+          s.sample = to;
+          fill(samples[Number(to)]);
+          contents();
+          changed();
+        }));
+        if (s.carries && both && play.sends === 'json') {
+          var change = make('span', 'bd-oa-switch');
+          ['form', 'json'].forEach(function (to) {
+            var b = make('button', '', say('as_' + to));
+            b.setAttribute('aria-pressed', String(mode === to));
+            b.addEventListener('click', function () {
+              if (to === mode) return;
+              if (to === 'form' && s.raw !== undefined) try { s.body = core.parse(s.raw); } catch (e) { fail(inside.querySelector('textarea'), say('not_json', say('body'), e.message)); return; }
+              s.raw = to === 'json' ? core.pretty(s.body) : undefined;
+              mode = to;
+              contents();
+              headline.querySelectorAll('.bd-oa-switch button')[to === 'json' ? 1 : 0].focus();
+              changed();
+            });
+            change.append(b);
+          });
+          headline.append(change);
+        }
+        if (!play.needed) headline.append(s.carries
+          ? tool('bd-oa-drop', say('remove', say('body')), CROSS, function () { s.carries = false; contents(); headline.querySelector('.bd-oa-drop').focus(); changed(); })
+          : tool('bd-oa-drop', say('add', say('body')), PLUS, function () { s.carries = true; contents(); headline.querySelector('.bd-oa-drop').focus(); changed(); }));
+        if (!s.carries) return;
+        if (play.sends === 'file') {
+          inside.append(ui.row(say('body'), 'file', play.needed, ui.control({ kind: 'file' }, { name: say('body'), asks: play.needed, get: function () { return null; }, set: function (v) { s.file = v; } })));
+        } else if (play.sends === 'text') {
+          inside.append(area(s.text, function (to) { s.text = to; }, say('body')));
+        } else if (mode === 'json') {
+          if (s.raw === undefined) s.raw = core.pretty(s.body);
+          var whole = area(s.raw, function (to) { s.raw = to; try { s.body = core.parse(to); } catch (e) { /* said when it is sent */ } }, say('body'));
+          whole.wrong = function () { try { core.parse(s.raw); } catch (e) { return say('not_json', say('body'), e.message); } return ''; };
+          inside.append(whole);
+        } else {
+          inside.append(ui.control(root, { name: say('body'), get: function () { return s.body; }, set: function (v) { s.body = v; } }));
+        }
+      }
+      section.append(inside);
+      contents();
+    }
+
+    left.append(prose(say('sends_for_real'), 'bd-oa-hint'));
+    if (play.proxy) left.append(prose(say('through', new URL(play.proxy.replace('{url}', ''), location.origin).host), 'bd-oa-hint'));
+
+    // The code of it
+    var codeText = '', codeBox = make('pre');
+    function write() {
+      if (!lang) return;
+      var r = core.request(s);
+      codeText = core.langs[lang][1](r, play.id);
+      codeBox.textContent = '';
+      codeBox.append(paint(codeText, lang));
+    }
+    if (lang) {
+      var bar2 = make('div', 'bd-oa-view-head'), named2 = play.langs.filter(function (name) { return core.langs[name] && core.langs[name][1](core.request(s), play.id); });
+      panel.speak = function (label) {
+        named2.forEach(function (name) { if (core.langs[name][0] === label) { lang = name; bar2.querySelector('select').value = name; } });
+        write();
+      };
+      bar2.append(make('h3', '', say('request')), choice(say('language'), named2.map(function (name) { return [name, core.langs[name][0]]; }), lang, function (to) { lang = to; write(); }), copier(say('copy'), function () { return codeText; }));
+      codeBox.tabIndex = 0;
+      codeBox.setAttribute('aria-label', say('request'));
+      code.append(bar2, codeBox);
+    }
+    var due = 0;
+    function changed() { if (!due) due = requestAnimationFrame(function () { due = 0; write(); }); }
+    ui.changed = changed;
+
+    // The answer
+    var answerHead = make('div', 'bd-oa-view-head'), result = make('div', 'bd-oa-result');
+    answerHead.append(make('h3', '', say('response')));
+    result.setAttribute('aria-live', 'polite');
+    answer.append(answerHead, result);
+    function clear() { result.textContent = ''; while (answerHead.children.length > 1) answerHead.lastChild.remove(); }
+    (function waiting() {
+      if (!(play.answers || []).length) { result.append(make('p', 'bd-oa-hint', say('before'))); return; }
+      var codes = make('dl', 'bd-oa-codes');
+      play.answers.forEach(function (one) {
+        var row = make('div');
+        row.append(make('dt', tone(one.value), one.value), make('dd', '', one.doc));
+        codes.append(row);
+      });
+      result.append(codes);
+    })();
+    function tone(code) { return { 2: 'bd-oa-code bd-oa-reads', 3: 'bd-oa-code bd-oa-adds', 4: 'bd-oa-code bd-oa-changes', 5: 'bd-oa-code bd-oa-removes' }[String(code).charAt(0)] || 'bd-oa-code'; }
+    function size(n) { return n < 1000 ? n + ' B' : n < 1e6 ? (n / 1000).toFixed(1) + ' kB' : (n / 1e6).toFixed(1) + ' MB'; }
+
+    function show(response, blob, took) {
+      var type = (response.headers.get('content-type') || '').toLowerCase(), facts = make('p', 'bd-oa-facts-line');
+      facts.append(make('strong', tone(response.status), response.status + (response.statusText ? ' ' + response.statusText : '')), make('span', '', Math.round(took) + ' ms'), make('span', '', size(blob.size)));
+      answerHead.append(facts);
+      var body = make('div'), headers = make('pre'), switcher = make('span', 'bd-oa-switch'), copied = '';
+      headers.textContent = Array.from(response.headers).map(function (h) { return h[0] + ': ' + h[1]; }).join('\n');
+      headers.hidden = true;
+      headers.tabIndex = 0;
+      [[say('body'), body], [say('headers'), headers]].forEach(function (one, i, both) {
+        var b = make('button', '', one[0]);
+        b.setAttribute('aria-pressed', String(!i));
+        b.addEventListener('click', function () {
+          both.forEach(function (other, at) { other[1].hidden = at !== i; switcher.children[at].setAttribute('aria-pressed', String(at === i)); });
+        });
+        switcher.append(b);
+      });
+      if (headers.textContent) answerHead.append(switcher);
+      result.append(body, headers);
+      if (!blob.size) { body.append(make('p', 'bd-oa-hint', say('no_body'))); return; }
+      if (/json|text|xml|javascript|yaml|csv|urlencoded/.test(type) || !type) {
+        return blob.text().then(function (text) {
+          var isJson = /json/.test(type) || !type && /^\s*[{[]/.test(text);
+          if (isJson && text.length < 2e6) try { text = core.pretty(core.parse(text)); } catch (e) { isJson = false; }
+          copied = text;
+          var pre = make('pre');
+          pre.append(paint(text.slice(0, 100000), isJson ? 'json' : ''));
+          pre.tabIndex = 0;
+          pre.setAttribute('aria-label', say('answer_body'));
+          body.append(pre);
+          if (text.length > 100000) body.append(make('p', 'bd-oa-hint', say('cut_short')));
+          answerHead.append(copier(say('copy'), function () { return headers.hidden ? copied : headers.textContent; }));
+        });
+      }
+      var link = make('a', '', say('save_file')), note = make('p', 'bd-oa-hint', say('is_file', type) + ' ');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'answer';
+      note.append(link);
+      if (/^image\/(png|jpeg|gif|webp|avif)/.test(type)) {
+        var picture = make('img');
+        picture.src = link.href;
+        picture.alt = say('answer_body');
+        body.append(picture);
+      }
+      body.append(note);
+    }
+
+    // Why there is no answer. The browser does not tell a page, so this says what it can be
+    function reasons(url, late) {
+      var here = location.origin, local = /^(localhost|127\.|\[::1\])/.test(url.hostname);
+      if (late) return [say('too_late')];
+      if (location.protocol === 'https:' && url.protocol === 'http:' && !local) return [say('not_secure')];
+      if (url.origin === here) return [say('site_down')];
+      return [say('no_answer'), say('cors', url.host, here), say('other_reasons')];
+    }
+
+    function fail(field, message) {
+      wrong.textContent = message;
+      wrong.hidden = false;
+      if (!field) return;
+      turn('request');
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
+    }
+    form.addEventListener('input', function (e) { wrong.hidden = true; e.target.removeAttribute('aria-invalid'); });
+
+    var stop = null;
+    function go() {
+      if (stop) { stop.abort(); return; }
+      wrong.hidden = true;
+      form.querySelectorAll('[aria-invalid]').forEach(function (f) { f.removeAttribute('aria-invalid'); });
+      var fields = form.querySelectorAll('input, select, textarea, button');
+      for (var i = 0; i < fields.length; i++) {
+        var message = fields[i].wrong ? fields[i].wrong() : '';
+        if (message) { fail(fields[i], message); return; }
+      }
+      var r = core.request(s, true), url, body, headers = new Headers();
+      try {
+        url = new URL(play.proxy ? play.proxy.replace('{url}', encodeURIComponent(r.url)) : r.url, location.origin);
+        r.headers.forEach(function (h) { headers.append(h[0], h[1]); });
+      } catch (e) { fail(null, e.message); return; }
+      var held = r.payload;
+      if (held.kind === 'parts') {
+        // The browser writes the type of a form with files itself, since only it knows what divides them
+        body = new FormData();
+        held.parts.forEach(function (p) { body.append(p.name, p.given || p.value); });
+      } else if (held.kind === 'file') body = held.file || undefined;
+      else if (held.kind) body = held.text;
+      if (body !== undefined && /^(GET|HEAD)$/.test(r.method)) { body = undefined; headers.delete('Content-Type'); }
+      var late = false, began = performance.now(), took = 0, mine = stop = new AbortController();
+      var timer = setTimeout(function () { late = true; mine.abort(); }, 30000);
+      clear();
+      turn('answer');
+      answer.dataset.busy = '';
+      send.textContent = say('stop');
+      fetch(url.href, { method: r.method, headers: headers, body: body, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: mine.signal }).then(function (response) {
+        took = performance.now() - began;
+        return response.blob().then(function (blob) { return show(response, blob, took); });
+      }).catch(function () {
+        clear();
+        (mine.signal.aborted && !late ? [say('stopped')] : reasons(url, late)).forEach(function (text) { result.append(prose(text, 'bd-oa-hint')); });
+      }).then(function () {
+        clearTimeout(timer);
+        stop = null;
+        delete answer.dataset.busy;
+        send.textContent = say('send');
+      });
+    }
+    form.addEventListener('submit', function (e) { e.preventDefault(); go(); });
+    // Enter in a field does not send: a request can change things, so it takes the button or Ctrl+Enter
+    form.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (!stop) go(); }
+      else if (e.target.localName === 'input' && e.target.type !== 'file') e.preventDefault();
+    });
+
+    halves.append(left);
+    if (lang) halves.append(code);
+    halves.append(answer);
+    form.append(bar, tabs, wrong, halves);
+    el.append(head, form);
+    turn('request');
+    write();
+    // A press beside the window closes it, unless it began inside
+    var outside = false;
+    el.addEventListener('pointerdown', function (e) { outside = e.target === el; });
+    el.addEventListener('click', function (e) { if (outside && e.target === el) el.close(); });
+    el.addEventListener('close', function () { if (stop) stop.abort(); shown = null; if (panel.from) panel.from.focus(); });
+
+    panel.open = function (from) {
+      panel.from = from;
+      el.querySelectorAll('input').forEach(function (input) { if (input.fresh) input.fresh(); });
+      doc.body.append(el);
+      // The language that the page's own examples are in
+      var label = Array.from(doc.querySelectorAll('.bd-code-tabs[data-group="api-code"] [role="tab"][aria-selected="true"]')).map(function (b) { return b.textContent.trim(); })[0];
+      if (panel.speak && label) panel.speak(label);
+      el.showModal();
+      shown = el;
+    };
+  }
+
+  core.open = function (button) {
+    var data = button.closest('.bd-oa-request').nextElementSibling, at = location.pathname + data.textContent;
+    if (!kept[at]) kept[at] = new Panel(JSON.parse(data.textContent), data.dataset.words ? JSON.parse(data.dataset.words) : {});
+    kept[at].open(button);
+  };
+  doc.addEventListener('click', function (e) {
+    var button = e.target.closest && e.target.closest('.bd-oa-play');
+    if (button) core.open(button);
+  });
+  // The page has become another one
+  doc.addEventListener('bd-page', function () { if (shown) { shown.close(); } doc.querySelectorAll('.bd-oa-panel').forEach(function (el) { el.remove(); }); });
+})(window.bloodyPlay);/* bd-page ends */
+"##
