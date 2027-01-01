@@ -9,6 +9,7 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import check from './api/check.mjs';
 import repo from './api/repo.mjs';
+import shelter from './api/shelter.mjs';
 
 const arg = (name, usual) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : usual; };
 const root = resolve(arg('site', join(dirname(fileURLToPath(import.meta.url)), '..', 'out')));
@@ -26,7 +27,7 @@ async function file(path) {
 
 createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host}`);
-  const answers = url.pathname === '/api/check' ? check : /^\/github\.com(?:\/|$)/.test(url.pathname) ? repo : null;
+  const answers = url.pathname === '/api/check' ? check : url.pathname.startsWith('/api/shelter/') ? shelter : /^\/github\.com(?:\/|$)/.test(url.pathname) ? repo : null;
   if (answers) {
     const gone = new AbortController();
     response.on('close', () => gone.abort());

@@ -1,19 +1,19 @@
-# The example behind /docs/openapi/shelter. The shelter and its API are made up.
+# The example behind /docs/openapi/shelter. The shelter is made up, and functions/api/shelter.mjs answers for it.
 openapi: 3.1.0
 info:
   title: Shelter API
   version: 2.4.0
   summary: Pets, the people who take them home, and the visits in between.
   description: |
-    This API is made up. It is here to show what `bloody.openapi` makes of a file.
+    This API is made up, to show what `bloody.openapi` makes of a file. It answers all the same: press "Try it" on any of
+    its pages. It keeps nothing, so a pet that you add is not on the list afterwards.
 
     Every answer is JSON. A list comes in pages of at most 100: send the `next` of one page as the
     `cursor` of the following request, until there is no `next`.
   contact: {name: The shelter's desk, email: desk@example.com}
   license: {name: MIT, url: https://opensource.org/license/mit}
 servers:
-  - {url: https://api.example.com/v2, description: Production}
-  - {url: https://sandbox.example.com/v2, description: Sandbox}
+  - {url: /api/shelter}
 security:
   - token: []
 tags:
@@ -67,7 +67,7 @@ paths:
                 value: {name: Miso, kind: cat, born: "2024-05-02", traits: {indoor: true, lives: 9}}
               dog:
                 summary: A dog
-                value: {name: Otto, kind: dog, chip: "985112004567890", traits: {walks: 3, off_leash: false}}
+                value: {name: Otto, kind: dog, chip: "985112001112223", traits: {walks: 3, off_leash: false}}
       responses:
         "201":
           description: The pet is registered.
@@ -200,7 +200,7 @@ webhooks:
         "200": {description: Your server has it.}
 components:
   securitySchemes:
-    token: {type: http, scheme: bearer, description: "A token from your account's settings."}
+    token: {type: http, scheme: bearer, description: "A token from your account's settings. Here, any word will do."}
     oauth:
       type: oauth2
       flows:
