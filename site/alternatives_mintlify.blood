@@ -46,7 +46,7 @@ Both write `llms.txt`, `llms-full.txt`, a `skill.md` and each page as Markdown, 
 
 ## API reference
 
-Both make pages from an OpenAPI file, with examples and a panel that sends requests. Mintlify's sends them through its own server, and it reads AsyncAPI and GraphQL as well. Bloody's panel calls your API straight from the browser, so the API has to [allow that](/docs/openapi).
+Both make pages from an OpenAPI file, with examples and a playground that sends requests. Mintlify's sends them through its own server, and it reads AsyncAPI and GraphQL as well. Bloody's calls your API straight from the browser, so the API has to [allow that](/docs/openapi#cors), or through [a proxy of yours](/docs/openapi#proxy).
 
 ## The same page in both
 

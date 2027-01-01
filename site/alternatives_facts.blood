@@ -168,7 +168,7 @@ pub fn bloody_tool() -> Tool {
         blog: part("Pages with dates, and feeds. No page that lists the posts"),
         editor: no("You edit files, and the preview follows"),
         search: yes("Made with the site, and run in the browser"),
-        openapi: yes("OpenAPI 3.0 and 3.1, with a panel that sends requests if you want one"),
+        openapi: yes("OpenAPI 3.0 and 3.1, with a playground"),
         code: part("From Blood code only"),
         links: yes("A link to a missing page, heading or file stops the build"),
         cards: yes("Drawn when the site is built"),

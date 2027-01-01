@@ -31,7 +31,7 @@ pub fn readme_page() -> Written {
 
 This is what ReadMe is best at. It reads your OpenAPI file, or lets you describe endpoints by hand. A request can be sent from the page through its console. When readers are signed in to your product, ReadMe can fill in their key, and its dashboard can show the requests they made.
 
-Bloody reads the same file, OpenAPI 3.0 or 3.1, and makes [a page for each operation or for each tag](/docs/openapi): parameters, bodies, answers, and the request as code. The panel that sends a request is there if you turn it on. It calls the API straight from the browser, which your API has to allow, and it knows nothing about the reader. There are no accounts, no logs and no statistics.
+Bloody reads the same file, OpenAPI 3.0 or 3.1, and makes [a page for each operation or for each tag](/docs/openapi): parameters, bodies, answers, and the request as code. Its playground sends real requests. It calls the API straight from the browser, which your API [has to allow](/docs/openapi#cors), or through [a proxy of yours](/docs/openapi#proxy), and it knows nothing about the reader. There are no accounts, no logs and no statistics.
 
 [An example](/docs/openapi/shelter) is part of our docs, made from one file.
 
