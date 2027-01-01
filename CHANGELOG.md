@@ -34,6 +34,8 @@ its release until you move it to another one.
 
 ### Fixed
 
+- A page that stays open while you publish a new version no longer mixes the two. The search opens on the new page then, with what was typed, and
+  so does the next page that a reader goes to when only the styles have changed.
 - An apostrophe in a list at the top of a page, such as `keywords: [the team's work, notes]`, no longer stops the build.
 - A build no longer breaks off at a type in `:::fields` that has letters outside of English, at a relation in an `erDiagram` that ends in
   one, or at one in the braces of a component that AsciiDoc calls.
