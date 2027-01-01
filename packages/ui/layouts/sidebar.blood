@@ -34,7 +34,15 @@ priv fn push_usual(mut out: std.bytes.Bytes, node: bloody.Node) {
         bloody.Node.Page { name, icon, badge, .. } => {
             push_plain(mut out, icon, name)
             if badge.len() > 0 {
-                out.push_str(" <small>")
+                // The pages of an API have the method of a request here, in its color.
+                let tone = match badge[0..] {
+                    "GET" | "HEAD" | "OPTIONS" | "QUERY" => " class=\"bd-oa-reads\""
+                    "POST" => " class=\"bd-oa-adds\""
+                    "PUT" | "PATCH" => " class=\"bd-oa-changes\""
+                    "DELETE" => " class=\"bd-oa-removes\""
+                    _ => ""
+                }
+                out.push_str(" <small$tone>")
                 esc(mut out, badge)
                 out.push_str("</small>")
             }
